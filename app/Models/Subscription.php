@@ -40,7 +40,7 @@ class Subscription extends Model
         return match ($this->cycle) {
             'quarterly' => $d->addMonthsNoOverflow(3),
             'biannually' => $d->addMonthsNoOverflow(6),
-            'annually' => $d->addYearNoOverflow(),
+            'annually', 'yearly' => $d->addYearNoOverflow(),
             'biennially' => $d->addYearsNoOverflow(2),
             default => $d->addMonthNoOverflow(),
         };
