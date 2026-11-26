@@ -51,12 +51,14 @@ class CarrierBilling
         if (BillingCycle::where('carrier_id', $c->id)->where('side', 'customer')->whereDate('period_start', $start)->exists()) {
             return null;
         }
-        $rows = TrafficEntry::where('customer_carrier_id', $c->id)->where('date', '>=', $start->toDateString())->where('date', '<', $end->toDateString())
-            ->selectRaw('destination, sell_rate, sum(minutes) minutes, sum(revenue) revenue')->groupBy('destination', 'sell_rate')->get();
+        // Usage already invoiced from Telecom → Daily usage ("Generate invoices") is skipped, so nothing is billed twice.
+        $usage = TrafficEntry::where('customer_carrier_id', $c->id)->whereNull('invoice_id')->where('date', '>=', $start->toDateString())->where('date', '<', $end->toDateString());
+        $ids = (clone $usage)->pluck('id');
+        $rows = (clone $usage)->selectRaw('route_type, destination, sell_rate, sum(minutes) minutes, sum(revenue) revenue')->groupBy('route_type', 'destination', 'sell_rate')->get();
         $minutes = (float) $rows->sum('minutes');
         $amount = round((float) $rows->sum('revenue'), 4);
 
-        return DB::transaction(function () use ($c, $start, $end, $terms, $rows, $minutes, $amount) {
+        return DB::transaction(function () use ($c, $start, $end, $terms, $rows, $minutes, $amount, $ids) {
             $cycle = BillingCycle::create(['carrier_id' => $c->id, 'side' => 'customer', 'period_start' => $start, 'period_end' => $end, 'due_date' => $end->addDays($terms), 'minutes' => $minutes, 'amount' => $amount, 'currency' => $c->currency]);
             if ($amount <= 0) {
                 $cycle->forceFill(['status' => 'settled'])->save();
@@ -69,14 +71,15 @@ class CarrierBilling
                 'notes' => 'Traffic '.$start->format('j M').' – '.$end->subDay()->format('j M Y').' · '.number_format($minutes, 2).' billed minutes · '.$c->billing_cycle.' terms'.($c->billing_mode === 'prepaid' ? ' · settled from prepaid balance' : '')]);
             foreach ($rows as $r) {
                 // Wholesale international voice is treated as an export of services (no VAT) unless billed in naira — confirm with your tax adviser.
-                $inv->lines()->create(['description' => $r->destination.' — '.number_format((float) $r->minutes, 2).' min', 'quantity' => round((float) $r->minutes, 2), 'unit_price' => (float) $r->sell_rate, 'vatable' => $c->currency === 'NGN', 'amount' => round((float) $r->revenue, 2)]);
+                $inv->lines()->create(['description' => (TelecomUsage::TYPES[$r->route_type] ?? strtoupper((string) $r->route_type)).' · '.$r->destination.' — '.number_format((float) $r->minutes, 2).' min', 'quantity' => round((float) $r->minutes, 2), 'unit_price' => (float) $r->sell_rate, 'vatable' => $c->currency === 'NGN', 'amount' => round((float) $r->revenue, 2)]);
             }
             InvoiceService::recalc($inv);
             if ($c->billing_mode === 'prepaid') {
                 $inv->forceFill(['amount_paid' => $inv->total, 'status' => 'paid'])->save();
             }
+            TrafficEntry::whereIn('id', $ids)->update(['invoice_id' => $inv->id]);
             $cycle->forceFill(['invoice_id' => $inv->id, 'status' => $c->billing_mode === 'prepaid' ? 'settled' : 'invoiced'])->save();
-            Ops::notifyRoles(['finance', 'telecom_ops'], 'Carrier invoice raised', "$inv->number for {$c->name}: {$c->currency} ".number_format((float) $inv->total, 2), "/app/invoices/$inv->id/edit");
+            Ops::notifyRoles(['finance', 'telecom_head', 'telecom_head', 'telecom_ops'], 'Carrier invoice raised', "$inv->number for {$c->name}: {$c->currency} ".number_format((float) $inv->total, 2), "/app/invoices/$inv->id/edit");
 
             return $cycle;
         });
@@ -104,7 +107,7 @@ class CarrierBilling
         if ($status === 'mismatch') {
             Dispute::create(['carrier_id' => $cycle->carrier_id, 'period' => $cycle->period_start->format('j M').' – '.$cycle->period_end->subDay()->format('j M Y'), 'our_amount' => $cycle->amount, 'their_amount' => $amount, 'currency' => $cycle->currency,
                 'notes' => 'Vendor statement differs by '.round($diff, 2).'% (our minutes '.number_format((float) $cycle->minutes, 2).', theirs '.number_format($minutes, 2).'). Opened automatically.']);
-            Ops::notifyRoles(['finance', 'telecom_ops'], 'Vendor statement mismatch', $cycle->carrier->name.': '.round($diff, 2).'% difference — dispute opened.', '/app/disputes', true);
+            Ops::notifyRoles(['finance', 'telecom_head', 'telecom_head', 'telecom_ops'], 'Vendor statement mismatch', $cycle->carrier->name.': '.round($diff, 2).'% difference — dispute opened.', '/app/disputes', true);
         }
 
         return $status;
@@ -137,9 +140,9 @@ class CarrierBilling
                 $c->forceFill(['prepaid_balance' => $bal])->save();
                 if ($bal <= 0 && ! $c->suspended_at) {
                     $c->forceFill(['suspended_at' => now(), 'suspend_reason' => 'Prepaid balance exhausted'])->save();
-                    Ops::notifyRoles(['telecom_ops', 'finance', 'admin'], "Suspend {$c->name} on the switch", "Prepaid balance is {$c->currency} ".number_format($bal, 2).'. Block their traffic until they top up.', "/app/carriers/$c->id/edit", true);
+                    Ops::notifyRoles(['telecom_head', 'telecom_ops', 'finance', 'admin'], "Suspend {$c->name} on the switch", "Prepaid balance is {$c->currency} ".number_format($bal, 2).'. Block their traffic until they top up.', "/app/carriers/$c->id/edit", true);
                 } elseif ($c->low_balance_threshold > 0 && $bal < (float) $c->low_balance_threshold) {
-                    Ops::notifyRoles(['telecom_ops', 'finance'], "Low prepaid balance: {$c->name}", "{$c->currency} ".number_format($bal, 2).' left. Ask them to top up.', "/app/carriers/$c->id/edit");
+                    Ops::notifyRoles(['telecom_head', 'telecom_ops', 'finance'], "Low prepaid balance: {$c->name}", "{$c->currency} ".number_format($bal, 2).' left. Ask them to top up.', "/app/carriers/$c->id/edit");
                 }
             });
             $n++;

@@ -20,6 +20,27 @@ class ExpenseCategoryResource extends Resource
 {
     use \App\Filament\Concerns\Scoped;
 
+    // Staff only see their own records here (clocking happens on the clock page); only Finance and admins (company-wide access) change records.
+    public static function canCreate(): bool
+    {
+        return \App\Authz\Access::scope(auth()->user(), static::$module, 'create') === 'all';
+    }
+
+    public static function canEdit(\Illuminate\Database\Eloquent\Model $record): bool
+    {
+        return \App\Authz\Access::scope(auth()->user(), static::$module, 'edit') === 'all';
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return static::canCreate();
+    }
+
+    public static function canDelete(\Illuminate\Database\Eloquent\Model $record): bool
+    {
+        return \App\Authz\Access::scope(auth()->user(), static::$module, 'delete') === 'all';
+    }
+
     protected static string $module = 'finance.expenses';
 
     protected static array $ownColumns = [];

@@ -117,7 +117,7 @@ class RateIntake
         $contact = Contact::where('email_normalized', strtolower($e->fromEmail))->first() ?? Contact::create(['primary_unit_id' => $unit->id, 'company_id' => $company->id, 'display_name' => $e->fromName ?: $e->fromEmail, 'email' => $e->fromEmail,
             'lifecycle' => 'lead', 'source_channel' => 'email', 'source_detail' => 'rates@ mailbox', 'tags' => ['Rate sender', 'Vendor lead']]);
         $carrier = Carrier::forceCreate(['name' => $companyName, 'role' => 'vendor', 'currency' => $currency, 'status' => 'testing', 'kyc_status' => 'pending', 'rate_email' => strtolower($e->fromEmail), 'contact_id' => $contact->id, 'billing_mode' => 'prepaid', 'notes' => 'Created automatically from a rate sheet sent to rates@. Complete KYC before buying traffic.'])->refresh(); // load DB defaults (increments, cycle)
-        $this->notify(['telecom_ops', 'admin'], 'New vendor sent rates', "{$companyName} ({$e->fromEmail}) sent a rate sheet. Their rates are saved as a draft; complete KYC and set them active to use them.", "/app/carriers/{$carrier->id}/edit");
+        $this->notify(['telecom_head', 'telecom_ops', 'admin'], 'New vendor sent rates', "{$companyName} ({$e->fromEmail}) sent a rate sheet. Their rates are saved as a draft; complete KYC and set them active to use them.", "/app/carriers/{$carrier->id}/edit");
 
         return $carrier;
     }
@@ -154,7 +154,7 @@ class RateIntake
         }
         if ($problems) {
             $this->notify(['finance', 'admin', 'super_admin'], 'Sell rates need repricing', count($problems).' sell rate(s) fell below cost or the minimum margin after '.$vendor->name."'s new rates:\n".implode("\n", array_slice($problems, 0, 15)), '/app/rate-decks', true);
-            $this->notify(['telecom_ops'], 'Sell rates need repricing', count($problems).' sell rate(s) are now under the minimum margin. Open Rate decks and use "Build sell deck" to reprice.', '/app/rate-decks');
+            $this->notify(['telecom_head', 'telecom_ops'], 'Sell rates need repricing', count($problems).' sell rate(s) are now under the minimum margin. Open Rate decks and use "Build sell deck" to reprice.', '/app/rate-decks');
         }
     }
 

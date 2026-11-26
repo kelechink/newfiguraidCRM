@@ -13,7 +13,7 @@ class ManageTrafficEntries extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make(),
+            CreateAction::make()->label('Log usage')->modalWidth(\Filament\Support\Enums\Width::FiveExtraLarge),
         ];
     }
 }

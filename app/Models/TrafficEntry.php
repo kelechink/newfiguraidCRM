@@ -13,6 +13,12 @@ class TrafficEntry extends Model
 
     protected $guarded = ['id'];
 
+    protected static function booted(): void
+    {
+        // Going rate, default charged rate, revenue and cost are always worked out by the system.
+        static::saving(fn (TrafficEntry $e) => \App\Services\TelecomUsage::price($e));
+    }
+
     protected function casts(): array
     {
         return [
@@ -22,6 +28,7 @@ class TrafficEntry extends Model
             'buy_rate' => 'decimal:6',
             'revenue' => 'decimal:4',
             'cost' => 'decimal:4',
+            'deck_rate' => 'decimal:6',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ];
@@ -35,6 +42,11 @@ class TrafficEntry extends Model
     public function enteredBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'entered_by_id');
+    }
+
+    public function invoice(): BelongsTo
+    {
+        return $this->belongsTo(Invoice::class);
     }
 
     public function vendorCarrier(): BelongsTo

@@ -37,6 +37,12 @@ Artisan::command('fx:official', function () {
 })->purpose('Research today\'s official (CBN/NFEM) naira rates for tax values');
 Artisan::command('billing:close', fn () => $this->info(json_encode(app(\App\Services\CarrierBilling::class)->closeCycles())))->purpose('Invoice closed carrier cycles; open vendor cycles for statement checks');
 Artisan::command('billing:prepaid', fn () => $this->info(app(\App\Services\CarrierBilling::class)->burnPrepaid().' prepaid carrier(s) charged'))->purpose('Deduct yesterday\'s usage from prepaid balances');
+Artisan::command('telecom:daily-summary {date?}', function (?string $date = null) {
+    $date ??= now('Africa/Lagos')->toDateString();
+    $text = app(\App\Services\TelecomUsage::class)->summaryText($date);
+    \App\Services\Ops::notifyRoles(['super_admin', 'admin', 'finance', 'telecom_head'], 'Telecom usage today', $text, '/app/daily-usage?date='.$date);
+    $this->info($text);
+})->purpose('Send the day\'s telecom usage (per customer, TDM / CLI / CC) to admins, Finance and the Head of Telecom');
 Artisan::command('mail:poll {box?}', function (?string $box = null) {
     $boxes = $box ? [$box] : array_keys(config('mailboxes.boxes'));
     foreach ($boxes as $k) {
@@ -201,6 +207,7 @@ Schedule::command('fx:update')->dailyAt('08:15');
 Schedule::command('fx:official')->dailyAt('08:25');
 Schedule::command('billing:prepaid')->dailyAt('00:50');
 Schedule::command('billing:close')->dailyAt('01:10');
+Schedule::command('telecom:daily-summary')->dailyAt('19:00')->timezone('Africa/Lagos');
 Schedule::command('brief:morning')->weekdays()->at('07:45');
 Schedule::command('care:run')->dailyAt('09:05');
 Schedule::command('ops:daily')->dailyAt('07:00');

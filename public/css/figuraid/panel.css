@@ -265,3 +265,33 @@
 .fos-login-actions .fi-btn.fi-color-warning { background: linear-gradient(135deg, #d97706, #f59e0b) !important; color: #fff !important; }
 .fos-login-actions .fi-btn.fi-color-success .fi-icon, .fos-login-actions .fi-btn.fi-color-warning .fi-icon,
 .fos-login-actions .fi-btn.fi-color-success svg, .fos-login-actions .fi-btn.fi-color-warning svg { color: #fff !important; }
+
+/* ---------- Telecom: Daily usage ---------- */
+.fos-usage-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.fos-usage-date { display: flex; align-items: center; gap: .75rem; font-weight: 700; color: var(--fos-text); }
+.fos-date-input { border: 1px solid var(--fos-border); border-radius: 10px; padding: .4rem .6rem; background: var(--fos-surface); color: var(--fos-text); font-size: .875rem; }
+.fos-usage-cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.fos-usage-card { background: var(--fos-surface); border: 1px solid var(--fos-border); border-top: 4px solid var(--fos-blue); border-radius: var(--fos-radius); padding: 1rem 1.1rem; box-shadow: var(--fos-shadow); }
+.fos-usage-card.fos-type-tdm { border-top-color: #0ea5e9; } .fos-usage-card.fos-type-cli { border-top-color: #16a34a; }
+.fos-usage-card.fos-type-cc { border-top-color: #f59e0b; } .fos-usage-card.fos-type-sms { border-top-color: #8b5cf6; }
+.fos-usage-card.fos-usage-flag { border-top-color: #ef4444; }
+.fos-usage-card.fos-usage-empty { grid-column: 1 / -1; color: var(--fos-muted); border-top-color: var(--fos-border); }
+.fos-usage-card-type { font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--fos-muted); }
+.fos-usage-card-value { margin-top: .3rem; font-size: 1.6rem; font-weight: 800; letter-spacing: -.02em; color: var(--fos-text); }
+.fos-usage-card-value small { font-size: .8rem; font-weight: 600; color: var(--fos-muted); }
+.fos-usage-card-sub { margin-top: .2rem; font-size: .8rem; color: var(--fos-muted); }
+.fos-table-wrap { overflow-x: auto; }
+.fos-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.fos-table th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--fos-muted); background: var(--fos-surface-2); padding: .6rem .7rem; border-bottom: 1px solid var(--fos-border); white-space: nowrap; }
+.fos-table td { padding: .6rem .7rem; border-bottom: 1px solid var(--fos-border); color: var(--fos-text); vertical-align: top; }
+.fos-table .r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fos-table tr.fos-subtotal td { background: var(--fos-surface-2); font-weight: 700; }
+.fos-muted { color: var(--fos-muted); font-size: .8rem; }
+.fos-note { margin-top: .2rem; max-width: 16rem; }
+.fos-type { display: inline-block; padding: .15rem .5rem; border-radius: 6px; font-size: .72rem; font-weight: 800; color: #fff; background: var(--fos-blue); }
+.fos-type.fos-type-tdm { background: #0ea5e9; } .fos-type.fos-type-cli { background: #16a34a; } .fos-type.fos-type-cc { background: #f59e0b; } .fos-type.fos-type-sms { background: #8b5cf6; }
+.fos-chip { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; }
+.fos-chip-ok { background: rgba(22, 163, 74, .12); color: #15803d; }
+.fos-chip-warn { background: rgba(245, 158, 11, .15); color: #b45309; }
+.fos-chip-bad { background: rgba(239, 68, 68, .12); color: #b91c1c; }
+.dark .fos-chip-ok { color: #4ade80; } .dark .fos-chip-warn { color: #fbbf24; } .dark .fos-chip-bad { color: #f87171; }

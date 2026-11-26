@@ -74,7 +74,7 @@ class PortalController extends Controller
         abort_unless($p->carrier_id, 403);
         $data = $r->validate(['destination' => 'required|string|max:120', 'volume' => 'nullable|string|max:120', 'target_rate' => 'nullable|numeric|min:0|max:100']);
         RouteRequest::create($data + ['carrier_id' => $p->carrier_id]);
-        Ops::notifyRoles(['telecom_ops'], 'Route request', "{$p->carrier->name} asked for {$data['destination']}", '/app/route-requests');
+        Ops::notifyRoles(['telecom_head', 'telecom_ops'], 'Route request', "{$p->carrier->name} asked for {$data['destination']}", '/app/route-requests');
 
         return back()->with('status', 'Request sent. Our NOC will reply shortly.');
     }

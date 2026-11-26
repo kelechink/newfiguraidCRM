@@ -48,7 +48,11 @@ class Ops
             if (! $due || ($p->starts_on && $d->lt($p->starts_on))) {
                 return;
             }
-            foreach ($p->assignees as $u) {
+            $people = $p->assignees;
+            if ($p->assign_role) {
+                $people = $people->merge(User::where('status', 'active')->whereHas('role', fn ($r) => $r->where('key', $p->assign_role))->get())->unique('id');
+            }
+            foreach ($people as $u) {
                 $t = Task::firstOrCreate(['playbook_id' => $p->id, 'playbook_occurrence' => $d->toDateString(), 'assignee_id' => $u->id], [
                     'title' => $p->title, 'unit_id' => $p->unit_id, 'origin' => 'sop', 'priority' => $p->default_priority, 'description' => $p->body,
                     'checklist' => collect($p->steps ?? [])->map(fn ($s) => ['title' => is_array($s) ? ($s['title'] ?? '') : $s, 'done' => false])->all(),
@@ -113,7 +117,7 @@ class Ops
             }
         });
         if ($n) {
-            self::notifyRoles(['super_admin', 'admin', 'telecom_ops', 'finance'], 'Fraud / traffic alerts', "$n new alert(s) on telecom traffic.", '/app/fraud-alerts', true);
+            self::notifyRoles(['super_admin', 'admin', 'telecom_head', 'telecom_ops', 'finance'], 'Fraud / traffic alerts', "$n new alert(s) on telecom traffic.", '/app/fraud-alerts', true);
         }
 
         return $n;

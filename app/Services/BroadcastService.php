@@ -22,13 +22,17 @@ class BroadcastService
         if ($b->status !== 'draft') {
             throw new RuntimeException('Only drafts can be approved.');
         }
-        if ($b->created_by_id === $by->id && ! $by->isRole('super_admin')) {
+        $self = $b->created_by_id === $by->id;
+        if ($self && ! $by->isRole('super_admin', 'telecom_head')) {
             throw new RuntimeException('Another person must approve your broadcast.');
         }
         if ($b->rateDeck && ($b->rateDeck->direction !== 'sell' || $b->rateDeck->status !== 'active')) {
             throw new RuntimeException('Attach an approved, active sell deck.');
         }
         $b->forceFill(['status' => 'approved', 'approved_by_id' => $by->id])->save();
+        if ($self && $by->isRole('telecom_head')) {
+            Ops::notifyRoles(['super_admin', 'admin'], 'Broadcast self-approved', $by->name.' approved their own route broadcast "'.($b->subject ?? 'route offer').'".', '/app/route-broadcasts');
+        }
     }
 
     public static function csv(RouteBroadcast $b): string

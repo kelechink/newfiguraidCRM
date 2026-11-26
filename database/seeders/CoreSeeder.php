@@ -120,6 +120,28 @@ class CoreSeeder extends Seeder
             \App\Models\WhatsappTemplate::firstOrCreate(['name' => $name, 'language' => 'en'], ['body' => $body, 'params' => $n]);
         }
 
+        // Head of Telecom Operations: the daily and weekly desk. Created once (edit freely in Playbooks); tasks go to everyone with the role.
+        $tel = BusinessUnit::where('code', 'TELECOM')->first();
+        $desk = [
+            ['Morning NOC & fraud check', 'daily', null, null, '09:30', 'high', 'Start the day with the network: anything broken or suspicious gets handled before sales.', ['Open Fraud alerts and close or escalate each new one', 'Check ASR/ACD drops and failed routes in Usage entries', 'Clear the noc@ inbox: faults, test requests, route issues', 'Suspend any prepaid carrier at zero balance on the switch']],
+            ['Vendor rate sheets (rates@)', 'daily', null, null, '11:00', 'high', 'Vendor rate sheets arrive at rates@ and are saved as draft buy decks. Approve them, then reprice any sell rate that is now under the minimum margin.', ['Open Rate decks → drafts from vendors and compare with the current deck', 'Approve the buy decks you accept', 'Rebuild affected sell decks at 4–5% over the best buy rate', 'Give customers notice of any increase before it takes effect']],
+            ['Daily route offer broadcast', 'daily', null, null, '12:00', 'medium', 'Send the day\'s route offers from an approved sell deck. Public posts market CC and CLI only; TDM is offered only in direct messages.', ['Draft the broadcast from the active sell deck', 'Approve and send it', 'Post the CC/CLI offer on Global Carrier Community (image-led)']],
+            ['Prepaid & credit watch', 'daily', null, null, '15:00', 'medium', 'No customer should run past their prepaid balance or credit limit.', ['Check low prepaid balances and ask for top-ups', 'Compare postpaid exposure with credit limits', 'Record any top-ups received']],
+            ['Log today\'s usage (TDM, CLI, CC)', 'daily', null, null, '18:00', 'urgent', 'Every customer\'s usage for the day, per route type, at the going rate. The 7pm summary to management is built from this.', ['Import CDRs or log usage per customer and route type', 'Resolve every line flagged "not at the going rate" (add the reason or correct it)', 'Open Daily usage and click "Add to my daily report"']],
+            ['Generate & send invoices', 'weekly', [1], null, '12:00', 'urgent', 'Bill all uninvoiced usage. Finance is alerted automatically when you generate.', ['Daily usage → Generate invoices (up to yesterday)', 'Check each draft invoice against the usage', 'Send each invoice to the customer', 'Follow up last week\'s unpaid invoices']],
+            ['Vendor statements & disputes', 'weekly', [2], null, '14:00', 'high', 'Match what vendors bill us with our own figures; differences above tolerance open a dispute automatically.', ['Enter each vendor statement on its billing cycle', 'Work open disputes: send evidence, chase replies', 'Close disputes that are settled']],
+            ['Carrier sales outreach', 'weekly', [3], null, '12:00', 'high', 'Sell first. Ten new carrier conversations a week, mostly CC and CLI; TDM only in direct messages.', ['Reply to every Global Carrier Community message and connection', 'Contact 10 new carriers (CC/CLI; TDM by DM only)', 'Add each contact (name, company, phone, email, Teams ID) to the CRM', 'Move deals forward in the Telecom sales pipeline']],
+            ['Route tests & quality', 'weekly', [4], null, '15:00', 'medium', 'Test new and weak routes so offers stay reliable.', ['Test new vendor routes before selling them', 'Re-test routes with falling ASR/ACD', 'Record results on the route and update offers']],
+            ['Weekly telecom report', 'weekly', [5], null, '16:00', 'high', 'One page for management: minutes and revenue by TDM/CLI/CC, top customers, margin, invoices raised and paid, disputes, risks and next week\'s plan.', ['Summarise the week from Daily usage', 'List invoices raised, paid and overdue', 'Note risks: credit, disputes, failing routes', 'Set next week\'s targets']],
+            ['Monthly KYC, agreements & margin review', 'monthly', null, 1, '12:00', 'medium', 'Keep carrier paperwork current and check margins hold across the month.', ['Renew expiring KYC and interconnect agreements', 'Review margin rules per route type', 'Review credit limits for each postpaid customer']],
+        ];
+        foreach ($desk as [$title, $freq, $days, $dom, $due, $prio, $body, $steps]) {
+            \App\Models\Playbook::firstOrCreate(['title' => $title, 'unit_id' => $tel->id], [
+                'assign_role' => 'telecom_head', 'frequency' => $freq, 'weekdays' => $days, 'day_of_month' => $dom, 'due_time' => $due,
+                'default_priority' => $prio, 'body' => $body, 'steps' => $steps, 'is_active' => true,
+            ]);
+        }
+
         foreach (['finance.fx_basis' => 'parallel', 'agents.max_messages_per_person_per_day' => 4, 'whiteboard.callouts_enabled' => true, 'whiteboard.first_offence_private' => true, 'security.require_2fa_all' => true, 'security.max_record_views_per_hour' => 150, 'security.max_exports_per_day' => 3, 'inbox.sla_minutes' => 15, 'telecom.margin_alert_pct' => 2, 'finance.approval_limit_ngn' => 500000, 'finance.min_cash_ngn' => 2000000, 'payroll.pension_pct' => 8, 'payroll.nhf_pct' => 0, 'payroll.paye' => true, 'payroll.employer_pension_pct' => 10, 'payroll.nsitf' => true, 'payroll.itf' => true, 'telecom.statement_tolerance_pct' => 1] as $k => $v) {
             if (! Setting::find($k)) {
                 Setting::put($k, $v);

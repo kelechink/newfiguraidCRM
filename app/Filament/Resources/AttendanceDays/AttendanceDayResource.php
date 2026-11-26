@@ -18,6 +18,27 @@ class AttendanceDayResource extends Resource
 {
     use \App\Filament\Concerns\Scoped;
 
+    // Staff only see their own records here (clocking happens on the clock page); only HR and admins (company-wide access) change records.
+    public static function canCreate(): bool
+    {
+        return \App\Authz\Access::scope(auth()->user(), static::$module, 'create') === 'all' || \App\Authz\Access::scope(auth()->user(), 'attendance.review', 'approve') === 'all';
+    }
+
+    public static function canEdit(\Illuminate\Database\Eloquent\Model $record): bool
+    {
+        return \App\Authz\Access::scope(auth()->user(), static::$module, 'edit') === 'all' || \App\Authz\Access::scope(auth()->user(), 'attendance.review', 'approve') === 'all';
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return static::canCreate();
+    }
+
+    public static function canDelete(\Illuminate\Database\Eloquent\Model $record): bool
+    {
+        return \App\Authz\Access::scope(auth()->user(), static::$module, 'delete') === 'all' || \App\Authz\Access::scope(auth()->user(), 'attendance.review', 'approve') === 'all';
+    }
+
     protected static string $module = 'attendance';
 
     protected static array $ownColumns = ['user_id'];

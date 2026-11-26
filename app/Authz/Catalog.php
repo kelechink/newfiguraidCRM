@@ -128,6 +128,15 @@ final class Catalog
                 ['finance.reports', $V, 'unit'], ['finance.expenses', $VC, 'unit'], ['telecom.carriers', $V, 'unit'], ['telecom.routes', $V, 'unit'], ['telecom.traffic', $V, 'unit'],
                 ['procurement', $VCE, 'unit'], ['surveys', $V, 'unit'],
             ])],
+            // Head of the telecom unit: a staff member (not an admin) who runs everything telecom end to end, including invoicing
+            // (Finance is alerted). Leads the telecom team's tasks and daily reports; HR matters (attendance, leave, deductions, policies) stay with HR.
+            'telecom_head' => ['Head of Telecom Operations', 'Staff role heading the telecom unit. Everything telecom: vendor rate sheets, buy and sell rates, margins, carriers and KYC, daily usage (TDM, CLI, CC), invoicing, prepaid and credit, disputes and broadcasts, and approves all telecom work. Assigns tasks to the telecom team. No HR, attendance, deduction or company settings rights.', true, array_merge($own, [
+                ['telecom.carriers', $ALL, 'all'], ['telecom.routes', $ALL, 'all'], ['telecom.buy_rates', $ALL, 'all'], ['telecom.margins', $ALL, 'all'],
+                ['telecom.traffic', $ALL, 'all'], ['telecom.billing', $ALL, 'all'], ['telecom.prepaid', $ALL, 'all'], ['telecom.disputes', $ALL, 'all'], ['telecom.broadcasts', $ALL, 'all'],
+                ['finance.invoices', ['view', 'create', 'edit', 'approve'], 'unit'], ['finance.income', $V, 'unit'],
+                ['crm.contacts', $VCE, 'unit'], ['crm.deals', $VCE, 'unit'], ['inbox', $VCE, 'unit'], ['support.tickets', $VCE, 'unit'],
+                ['tasks', $VCE, 'unit'], ['reports.daily', $V, 'unit'],
+            ])],
             'telecom_ops' => ['Telecom Operations', 'Carriers, routes, sell rates, minutes, disputes, broadcasts. No buy rates or margins unless granted.', false, array_merge($own, [
                 ['telecom.carriers', $VCE, 'all'], ['telecom.routes', $VCE, 'all'], ['telecom.traffic', $VCE, 'all'], ['telecom.disputes', $VCE, 'all'],
                 ['telecom.prepaid', $V, 'all'], ['telecom.broadcasts', $VC, 'all'], ['crm.contacts', $VCE, 'own'], ['crm.deals', $VCE, 'own'], ['inbox', $VE, 'own'],

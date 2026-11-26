@@ -20,6 +20,9 @@ class PlaybookForm
                     ->required(),
                 Select::make('owner_id')
                     ->relationship('owner', 'name'),
+                Select::make('assign_role')->label('Also give the tasks to everyone with role')
+                    ->options(fn () => \App\Models\Role::orderBy('name')->pluck('name', 'key'))
+                    ->helperText('Anyone holding this role gets the task, without being added one by one.'),
                 TextInput::make('title')
                     ->required(),
                 Textarea::make('body')
