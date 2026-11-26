@@ -212,4 +212,17 @@ class AccessControlTest extends TestCase
         $other = \App\Models\Deal::where('owner_id', '!=', $staff->id)->first();
         \Livewire\Livewire::test(\App\Filament\Pages\DealsBoard::class)->set('quick', $other->id)->assertDontSee($other->title);
     }
+
+    public function test_create_and_edit_pages_follow_permissions_not_just_the_menu(): void
+    {
+        $this->seed([\Database\Seeders\CoreSeeder::class, \Database\Seeders\DemoSeeder::class]);
+        $staff = $this->makeUser('staff');
+        $this->actingAs($staff);
+        foreach (['/app/deductions/create', '/app/attendance-days/create'] as $url) {
+            $this->get($url)->assertForbidden();
+        }
+        $this->assertFalse(\App\Filament\Resources\LatenessPolicies\LatenessPolicyResource::getCreateAuthorizationResponse()->allowed());
+        $this->assertFalse(\App\Filament\Resources\Deductions\DeductionResource::getDeleteAnyAuthorizationResponse()->allowed());
+        $this->assertTrue(\App\Filament\Resources\Expenses\ExpenseResource::getCreateAuthorizationResponse()->allowed()); // staff still submit their own expenses
+    }
 }

@@ -21,8 +21,8 @@ class PanelSmokeTest extends TestCase
         $failures = [];
         foreach (Filament::getPanel('app')->getResources() as $resource) {
             foreach (['index', 'create'] as $page) {
-                if (! array_key_exists($page, $resource::getPages())) {
-                    continue;
+                if (! array_key_exists($page, $resource::getPages()) || ($page === 'create' && ! $resource::canCreate())) {
+                    continue; // e.g. the audit log is append-only, so nobody gets a create page
                 }
                 $url = $resource::getUrl($page);
                 $res = $this->get($url);
@@ -32,7 +32,7 @@ class PanelSmokeTest extends TestCase
             }
             $model = $resource::getModel();
             $record = $model::query()->first();
-            if ($record && array_key_exists('edit', $resource::getPages())) {
+            if ($record && array_key_exists('edit', $resource::getPages()) && $resource::canEdit($record)) {
                 $res = $this->get($resource::getUrl('edit', ['record' => $record]));
                 if ($res->status() !== 200) {
                     $failures[] = $resource::getUrl('edit', ['record' => $record])." → {$res->status()} ".substr((string) ($res->exception?->getMessage() ?? ''), 0, 300);
