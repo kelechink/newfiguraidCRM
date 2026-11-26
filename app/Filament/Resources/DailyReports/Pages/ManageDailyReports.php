@@ -13,7 +13,7 @@ class ManageDailyReports extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make(),
+            CreateAction::make()->mutateDataUsing(fn (array $data): array => \App\Authz\Access::scope(auth()->user(), 'reports.daily', 'create') === 'all' ? $data : ['user_id' => auth()->id()] + $data),
         ];
     }
 }

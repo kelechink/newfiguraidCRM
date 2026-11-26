@@ -18,7 +18,7 @@ use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** Daily usage per route type at the going rate, invoices from usage (never twice) and the Head of Telecom role. */
+/** Daily usage per route type at the going rate, invoices from usage (never twice) and the Head of Telecoms Operation role. */
 class TelecomUsageTest extends TestCase
 {
     use RefreshDatabase;
@@ -107,9 +107,13 @@ class TelecomUsageTest extends TestCase
             $this->assertTrue($head->canDo($m, 'approve') || $head->canDo($m, 'edit'), $m);
         }
         $this->assertTrue($head->canDo('finance.invoices', 'create'));
+        $this->assertTrue($head->canDo('attendance', 'create')); // clocks himself in, nothing more
+        $this->assertTrue($head->canDo('reports.daily', 'create'));
+        $this->assertSame('Head of Telecoms Operation', $head->role->name);
+        $this->assertSame('own', \App\Authz\Access::scope($head, 'hr.queries', 'edit')); // answers queries sent to him; HR decides outcomes
         $this->assertFalse($head->canDo('hr.salaries', 'view'));
         // A staff member heading the unit, not an admin: no deductions, policies, attendance edits, leave approval or settings.
-        foreach ([['hr.deductions', 'create'], ['attendance.review', 'approve'], ['leave', 'approve'], ['settings', 'view'], ['hr.staff', 'view'], ['finance.bank', 'view']] as [$m, $a]) {
+        foreach ([['hr.deductions', 'view'], ['hr.deductions', 'create'], ['attendance', 'view'], ['attendance.review', 'approve'], ['leave', 'approve'], ['settings', 'view'], ['hr.staff', 'view'], ['finance.bank', 'view']] as [$m, $a]) {
             $this->assertFalse($head->canDo($m, $a), "$m:$a");
         }
         $this->actingAs($head);
@@ -136,5 +140,33 @@ class TelecomUsageTest extends TestCase
         $titles = \App\Models\Task::where('assignee_id', $head->id)->pluck('title');
         $this->assertContains('Log today\'s usage (TDM, CLI, CC)', $titles);
         $this->assertContains('Generate & send invoices', $titles);
+    }
+
+    public function test_unit_head_queries_own_team_only_and_hr_decides(): void
+    {
+        $head = $this->makeUser('telecom_head');
+        $teammate = $this->makeUser('telecom_ops');
+        $outsider = $this->makeUser('staff', ['primary_unit_id' => \App\Models\BusinessUnit::where('code', 'ACADEMY')->value('id')]);
+        $hr = $this->makeUser('hr');
+
+        $this->actingAs($head);
+        $allowed = \App\Filament\Resources\StaffQueries\StaffQueryResource::queryableStaff();
+        $this->assertArrayHasKey($teammate->id, $allowed);
+        $this->assertArrayNotHasKey($outsider->id, $allowed);
+        $this->assertArrayNotHasKey($head->id, $allowed);
+        $this->assertTrue(\App\Filament\Resources\StaffQueries\StaffQueryResource::canCreate());
+        $this->assertFalse(\App\Filament\Resources\StaffQueries\StaffQueryResource::hrDecides());
+
+        \Livewire\Livewire::test(\App\Filament\Resources\StaffQueries\Pages\ManageStaffQueries::class)
+            ->callAction('create', ['user_id' => $teammate->id, 'subject' => 'Missing usage for 24 Nov', 'details' => 'Please explain.', 'respond_by' => today()->addDays(2)->toDateString()])
+            ->assertHasNoActionErrors();
+        $q = \App\Models\StaffQuery::firstOrFail();
+        $this->assertSame($head->id, $q->issued_by_id);
+        $this->assertSame(1, $teammate->notifications()->count());
+        $this->assertSame(1, $hr->notifications()->where('data->title', 'Staff query raised')->count());
+
+        $this->assertTrue($teammate->canDo('hr.queries', 'edit'));
+        $this->actingAs($hr);
+        $this->assertTrue(\App\Filament\Resources\StaffQueries\StaffQueryResource::hrDecides());
     }
 }

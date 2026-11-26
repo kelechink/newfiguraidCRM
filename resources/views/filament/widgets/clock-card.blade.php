@@ -46,10 +46,17 @@
                     <div class="fos-fact-label">Next step</div>
                     <div class="fos-fact-value">{{ $next === 'in' ? 'Clock in' : 'Clock out' }}</div>
                 </div>
+                @if ($showDeductions)
                 <div class="fos-fact">
                     <div class="fos-fact-label">Deductions (month)</div>
                     <div class="fos-fact-value">₦{{ number_format($deductions) }}</div>
                 </div>
+                @else
+                <div class="fos-fact">
+                    <div class="fos-fact-label">Today</div>
+                    <div class="fos-fact-value">{{ now('Africa/Lagos')->format('H:i') }}</div>
+                </div>
+                @endif
             </div>
         </div>
     </div>

@@ -61,6 +61,7 @@ final class Catalog
         'hr.staff' => ['Staff records & onboarding', 'Team', false],
         'hr.contracts' => ['Contract templates & packs', 'Team', false],
         'hr.deductions' => ['Lateness & deductions', 'Team', false],
+        'hr.queries' => ['Staff queries', 'Team', false],
         'hr.salaries' => ['Salaries & allowances', 'Team', true],
         'hr.bank_details' => ['Bank & ID details', 'Team', true],
         'payroll' => ['Payroll runs', 'Team', true],
@@ -96,6 +97,7 @@ final class Catalog
             ['dashboard.today', $V, 'own'], ['attendance', $VC, 'own'], ['leave', $VC, 'own'], ['messaging', $VC, 'all'],
             ['announcements', $V, 'all'], ['hr.deductions', $V, 'own'], ['documents', $V, 'own'], ['reports.daily', $VC, 'own'],
             ['targets', $V, 'own'], ['finance.expenses', $VC, 'own'], ['training', $VC, 'own'], ['kb', $V, 'all'], ['hr.contracts', $V, 'own'],
+            ['hr.queries', $VE, 'own'],
         ];
         $own = array_merge($base, [['tasks', $VCE, 'own'], ['playbooks', $V, 'unit']]);
         $everything = fn (array $except = []) => array_map(fn ($m) => [$m, $ALL, 'all'], array_values(array_diff(array_keys(self::MODULES), $except)));
@@ -120,6 +122,7 @@ final class Catalog
             'hr' => ['HR', 'Onboarding, staff records, contract packs, attendance review, lateness, leave and exits. No salaries or bank details.', true, array_merge($own, [
                 ['hr.staff', $VCE, 'all'], ['hr.contracts', $VCE, 'all'], ['hr.deductions', $VCE, 'all'], ['attendance', $V, 'all'], ['attendance.review', $VA, 'all'],
                 ['leave', $VA, 'all'], ['documents', $VC, 'all'], ['announcements', $VC, 'all'], ['dashboard.today', $V, 'all'], ['training', $VCED, 'all'],
+                ['hr.queries', $ALL, 'all'],
             ])],
             'unit_manager' => ['Unit Manager', 'Own business unit: leads, pipeline, team tasks, inbox, attendance and unit finance summary.', false, array_merge($base, [
                 ['dashboard.today', $V, 'unit'], ['tasks', $VCED, 'unit'], ['playbooks', $VCE, 'unit'], ['targets', $VCE, 'unit'], ['reports.daily', $V, 'unit'],
@@ -128,15 +131,21 @@ final class Catalog
                 ['finance.reports', $V, 'unit'], ['finance.expenses', $VC, 'unit'], ['telecom.carriers', $V, 'unit'], ['telecom.routes', $V, 'unit'], ['telecom.traffic', $V, 'unit'],
                 ['procurement', $VCE, 'unit'], ['surveys', $V, 'unit'],
             ])],
-            // Head of the telecom unit: a staff member (not an admin) who runs everything telecom end to end, including invoicing
-            // (Finance is alerted). Leads the telecom team's tasks and daily reports; HR matters (attendance, leave, deductions, policies) stay with HR.
-            'telecom_head' => ['Head of Telecom Operations', 'Staff role heading the telecom unit. Everything telecom: vendor rate sheets, buy and sell rates, margins, carriers and KYC, daily usage (TDM, CLI, CC), invoicing, prepaid and credit, disputes and broadcasts, and approves all telecom work. Assigns tasks to the telecom team. No HR, attendance, deduction or company settings rights.', true, array_merge($own, [
-                ['telecom.carriers', $ALL, 'all'], ['telecom.routes', $ALL, 'all'], ['telecom.buy_rates', $ALL, 'all'], ['telecom.margins', $ALL, 'all'],
-                ['telecom.traffic', $ALL, 'all'], ['telecom.billing', $ALL, 'all'], ['telecom.prepaid', $ALL, 'all'], ['telecom.disputes', $ALL, 'all'], ['telecom.broadcasts', $ALL, 'all'],
-                ['finance.invoices', ['view', 'create', 'edit', 'approve'], 'unit'], ['finance.income', $V, 'unit'],
-                ['crm.contacts', $VCE, 'unit'], ['crm.deals', $VCE, 'unit'], ['inbox', $VCE, 'unit'], ['support.tickets', $VCE, 'unit'],
-                ['tasks', $VCE, 'unit'], ['reports.daily', $V, 'unit'],
-            ])],
+            // Head of Telecoms Operation: a staff member who heads the telecom unit. Not HR, not an admin, not a head of department.
+            // Runs everything telecom end to end (incl. invoicing; Finance is alerted), leads the unit's tasks, reads the unit's daily
+            // reports and can query unit staff. No attendance screens (only his own clock-in), no deductions, no lateness policies,
+            // no leave approvals, no staff records or settings: those stay with HR and the admins he reports to.
+            'telecom_head' => ['Head of Telecoms Operation', 'Staff member heading the telecom unit (reports to the admin). Everything telecom: vendor rate sheets, buy and sell rates, margins, carriers and KYC, daily usage (TDM, CLI, CC), invoicing, prepaid and credit, disputes and broadcasts. Leads unit tasks, reads unit daily reports, can query unit staff (HR decides outcomes). No attendance, deduction, policy, HR or admin rights.', true, array_merge(
+                array_values(array_filter($own, fn ($g) => ! in_array($g[0], ['attendance', 'hr.deductions'], true))),
+                [
+                    ['attendance', ['create'], 'own'], // clocking himself in and out, nothing else
+                    ['telecom.carriers', $ALL, 'all'], ['telecom.routes', $ALL, 'all'], ['telecom.buy_rates', $ALL, 'all'], ['telecom.margins', $ALL, 'all'],
+                    ['telecom.traffic', $ALL, 'all'], ['telecom.billing', $ALL, 'all'], ['telecom.prepaid', $ALL, 'all'], ['telecom.disputes', $ALL, 'all'], ['telecom.broadcasts', $ALL, 'all'],
+                    ['finance.invoices', ['view', 'create', 'edit', 'approve'], 'unit'], ['finance.income', $V, 'unit'],
+                    ['crm.contacts', $VCE, 'unit'], ['crm.deals', $VCE, 'unit'], ['inbox', $VCE, 'unit'], ['support.tickets', $VCE, 'unit'],
+                    ['tasks', $VCE, 'unit'], ['reports.daily', $V, 'unit'], ['hr.queries', $VC, 'unit'],
+                ],
+            )],
             'telecom_ops' => ['Telecom Operations', 'Carriers, routes, sell rates, minutes, disputes, broadcasts. No buy rates or margins unless granted.', false, array_merge($own, [
                 ['telecom.carriers', $VCE, 'all'], ['telecom.routes', $VCE, 'all'], ['telecom.traffic', $VCE, 'all'], ['telecom.disputes', $VCE, 'all'],
                 ['telecom.prepaid', $V, 'all'], ['telecom.broadcasts', $VC, 'all'], ['crm.contacts', $VCE, 'own'], ['crm.deals', $VCE, 'own'], ['inbox', $VE, 'own'],

@@ -42,7 +42,7 @@ Artisan::command('telecom:daily-summary {date?}', function (?string $date = null
     $text = app(\App\Services\TelecomUsage::class)->summaryText($date);
     \App\Services\Ops::notifyRoles(['super_admin', 'admin', 'finance', 'telecom_head'], 'Telecom usage today', $text, '/app/daily-usage?date='.$date);
     $this->info($text);
-})->purpose('Send the day\'s telecom usage (per customer, TDM / CLI / CC) to admins, Finance and the Head of Telecom');
+})->purpose('Send the day\'s telecom usage (per customer, TDM / CLI / CC) to admins, Finance and the Head of Telecoms Operation');
 Artisan::command('mail:poll {box?}', function (?string $box = null) {
     $boxes = $box ? [$box] : array_keys(config('mailboxes.boxes'));
     foreach ($boxes as $k) {

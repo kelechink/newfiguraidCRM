@@ -44,10 +44,16 @@ class DailyReportResource extends Resource
             ->components([
                 Select::make('user_id')
                     ->relationship('user', 'name')
+                    ->default(fn () => auth()->id())
+                    ->disabled(fn () => \App\Authz\Access::scope(auth()->user(), 'reports.daily', 'create') !== 'all')
+                    ->dehydrated()
                     ->required(),
                 DatePicker::make('date')
+                    ->default(today())
+                    ->maxDate(today())
                     ->required(),
                 Textarea::make('done')
+                    ->default(fn () => auth()->user()?->canDo('telecom.traffic') ? app(\App\Services\TelecomUsage::class)->summaryText(today()->toDateString())."\n\nRates: \nBilling: \nNetwork: \nSales: \nTeam: " : null)
                     ->required()
                     ->columnSpanFull(),
                 Textarea::make('blockers')

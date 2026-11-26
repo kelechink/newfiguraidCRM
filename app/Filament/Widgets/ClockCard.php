@@ -53,6 +53,7 @@ class ClockCard extends Widget
             'status' => $status,
             'inAt' => $day?->first_in_at?->timezone('Africa/Lagos')->format('H:i'),
             'outAt' => $day?->last_out_at?->timezone('Africa/Lagos')->format('H:i'),
+            'showDeductions' => $u->canDo('hr.deductions'),
             'deductions' => (float) Deduction::where('user_id', $u->id)->where('period_month', now()->format('Y-m'))->where('status', '!=', 'waived')->sum('amount'),
         ];
     }
