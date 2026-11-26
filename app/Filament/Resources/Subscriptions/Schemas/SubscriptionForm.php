@@ -15,8 +15,9 @@ class SubscriptionForm
     {
         return $schema
             ->components([
-                TextInput::make('side')
-                    ->required(),
+                Select::make('side')->label('Type')
+                    ->options(['vendor' => 'Our cost — we pay a vendor (hosting, domains, software, rent)', 'customer' => 'Customer service — we bill a client'])
+                    ->required()->default('vendor'),
                 Select::make('unit_id')
                     ->relationship('unit', 'name')
                     ->required(),
@@ -26,7 +27,7 @@ class SubscriptionForm
                     ->relationship('vendor', 'name'),
                 TextInput::make('name')
                     ->required(),
-                TextInput::make('kind')
+                Select::make('kind')->options(\App\Models\Subscription::KINDS)
                     ->required()
                     ->default('hosting'),
                 TextInput::make('amount')
@@ -35,12 +36,12 @@ class SubscriptionForm
                 TextInput::make('currency')
                     ->required()
                     ->default('NGN'),
-                TextInput::make('cycle')
+                Select::make('cycle')->label('Renews')->options(\App\Models\Subscription::CYCLES)
                     ->required()
                     ->default('monthly'),
-                DatePicker::make('next_due_on')
+                DatePicker::make('next_due_on')->label('Next due / renewal date')
                     ->required(),
-                TextInput::make('status')
+                Select::make('status')->options(['active' => 'Active', 'pending' => 'Pending', 'cancelled' => 'Cancelled', 'expired' => 'Expired'])
                     ->required()
                     ->default('active'),
                 Toggle::make('auto_renew')

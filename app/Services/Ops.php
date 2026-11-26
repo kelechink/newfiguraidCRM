@@ -179,8 +179,23 @@ class Ops
             self::notifyRoles(['admin'], 'Renewal due', "$d->title expires on ".$d->expires_on->format('j M Y'));
             $n++;
         });
-        Subscription::where('side', 'own')->whereIn('status', ['active', 'pending'])->whereDate('next_due_on', '<=', today()->addDays(7))->each(function ($s) use (&$n) {
-            self::notifyRoles(['finance'], 'Subscription due', "$s->name ($s->currency ".number_format($s->amount, 2).') due '.$s->next_due_on->format('j M'));
+        // Our own recurring costs (hosting, domains, software, internet, rent): 30, 14, 7, 3 and 1 days before, on the day,
+        // then every day while overdue. Goes to the Super Admin, admins and Finance; each stage is sent once.
+        Subscription::whereIn('side', Subscription::OUR_COSTS)->whereIn('status', ['active', 'pending'])->whereDate('next_due_on', '<=', today()->addDays(30))->each(function ($s) use (&$n) {
+            $days = (int) today()->diffInDays($s->next_due_on, false);
+            $stage = $days < 0 ? 'overdue-'.today()->toDateString() : ($days === 0 ? 'today' : (in_array($days, [30, 14, 7, 3, 1], true) ? "d$days" : null));
+            $sent = $s->reminders_sent ?? [];
+            if (! $stage || in_array($s->next_due_on->toDateString().':'.$stage, $sent, true)) {
+                return;
+            }
+            $amount = $s->currency.' '.number_format((float) $s->amount, 2);
+            [$title, $when] = match (true) {
+                $days < 0 => ['Renewal overdue', 'was due '.$s->next_due_on->format('j M').' ('.abs($days).' day'.(abs($days) === 1 ? '' : 's').' ago)'],
+                $days === 0 => ['Renewal due today', 'is due today'],
+                default => ['Renewal coming up', 'is due '.$s->next_due_on->format('D j M').' (in '.$days.' day'.($days === 1 ? '' : 's').')'],
+            };
+            self::notifyRoles(['super_admin', 'admin', 'finance'], $title, "$s->name — $amount — $when.", '/app', $days <= 3);
+            $s->forceFill(['reminders_sent' => array_slice(array_merge($sent, [$s->next_due_on->toDateString().':'.$stage]), -40)])->save();
             $n++;
         });
 

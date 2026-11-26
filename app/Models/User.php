@@ -87,6 +87,12 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return Access::can($this, $module, $action);
     }
 
+    /** The Super Admin does not clock in or out: days are recorded as exempt (never absent, late or charged). */
+    public function attendanceExempt(): bool
+    {
+        return $this->isRole('super_admin');
+    }
+
     public function isRole(string ...$keys): bool
     {
         return in_array($this->role?->key, $keys, true);

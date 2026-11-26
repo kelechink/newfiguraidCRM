@@ -18,7 +18,7 @@ class ClockCard extends Widget
 
     public static function canView(): bool
     {
-        return (bool) auth()->user()?->canDo('attendance', 'create');
+        return (bool) auth()->user()?->canDo('attendance', 'create') && ! auth()->user()->attendanceExempt();
     }
 
     /** Today's attendance row and which punch comes next ('in' or 'out'). Shared with the top-bar pill. */

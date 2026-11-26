@@ -63,6 +63,12 @@ class AttendanceService
         if ($day->payroll_locked_at) {
             return $day;
         }
+        if ($u->attendanceExempt()) {
+            $day->fill(['status' => 'exempt', 'minutes_late' => 0, 'minutes_early' => 0, 'missing_clock_out' => false, 'is_flagged' => false])->save();
+            app(Whiteboard::class)->reconcileDay($day);
+
+            return $day;
+        }
         $remote = (bool) $u->staffProfile?->remote_allowed;
         $punches = AttendancePunch::where('attendance_day_id', $day->id)->get()->map(fn ($p) => [
             'type' => $p->type, 'at' => CarbonImmutable::parse($p->server_time), 'accepted' => Attendance::countsForAttendance($p->review_status, $p->within_geofence, $remote),

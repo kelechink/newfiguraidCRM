@@ -25,6 +25,27 @@ class Subscription extends Model
         ];
     }
 
+    /** Sides that are Figuraid's own costs (we pay the vendor). 'customer' = a service we bill a client for. */
+    public const OUR_COSTS = ['own', 'vendor'];
+
+    public const CYCLES = ['monthly' => 'Monthly', 'quarterly' => 'Quarterly', 'biannually' => 'Every 6 months', 'annually' => 'Yearly', 'biennially' => 'Every 2 years'];
+
+    public const KINDS = ['hosting' => 'Hosting / server', 'domain' => 'Domain', 'software' => 'Software / tool', 'licence' => 'Licence', 'telecom' => 'Telecom / internet', 'rent' => 'Rent & utilities', 'other' => 'Other'];
+
+    /** The next due date after this one, by billing cycle. */
+    public function nextAfter(?\Carbon\CarbonInterface $from = null): \Carbon\CarbonInterface
+    {
+        $d = ($from ?? $this->next_due_on)->copy();
+
+        return match ($this->cycle) {
+            'quarterly' => $d->addMonthsNoOverflow(3),
+            'biannually' => $d->addMonthsNoOverflow(6),
+            'annually' => $d->addYearNoOverflow(),
+            'biennially' => $d->addYearsNoOverflow(2),
+            default => $d->addMonthNoOverflow(),
+        };
+    }
+
     public function contact(): BelongsTo
     {
         return $this->belongsTo(Contact::class, 'contact_id');
