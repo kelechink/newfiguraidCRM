@@ -13,7 +13,9 @@ class ExpensesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->defaultSort('date', 'desc')
             ->columns([
+                TextColumn::make('date')->label('Date')->date('j M Y')->sortable(),
                 TextColumn::make('unit.name')
                     ->searchable(),
                 TextColumn::make('category.name')
@@ -24,7 +26,8 @@ class ExpensesTable
                     ->searchable(),
                 TextColumn::make('amount')
                     ->numeric()
-                    ->sortable(),
+                    ->sortable()
+                    ->summarize(\Filament\Tables\Columns\Summarizers\Sum::make()->label('Total')),
                 TextColumn::make('currency')
                     ->searchable(),
                 TextColumn::make('fx_rate')
@@ -42,17 +45,13 @@ class ExpensesTable
                     ->numeric()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('date')
-                    ->date()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('due_date')
                     ->date()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('status')
-                    ->searchable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('status')->badge()
+                    ->color(fn ($state) => match ($state) { 'requested' => 'warning', 'approved' => 'info', 'paid' => 'success', 'rejected' => 'danger', default => 'gray' })
+                    ->searchable(),
                 TextColumn::make('receiptFile.id')
                     ->searchable()
                     ->toggleable(isToggledHiddenByDefault: true),
@@ -82,7 +81,20 @@ class ExpensesTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                //
+                \Filament\Tables\Filters\Filter::make('period')->label('Date range')
+                    ->schema([\Filament\Forms\Components\DatePicker::make('from'), \Filament\Forms\Components\DatePicker::make('until')])
+                    ->query(fn (\Illuminate\Database\Eloquent\Builder $query, array $data) => $query
+                        ->when($data['from'] ?? null, fn ($q, $v) => $q->whereDate('date', '>=', $v))
+                        ->when($data['until'] ?? null, fn ($q, $v) => $q->whereDate('date', '<=', $v)))
+                    ->indicateUsing(fn (array $data) => array_filter([
+                        ($data['from'] ?? null) ? 'From '.\Carbon\Carbon::parse($data['from'])->format('j M Y') : null,
+                        ($data['until'] ?? null) ? 'Until '.\Carbon\Carbon::parse($data['until'])->format('j M Y') : null,
+                    ])),
+                \Filament\Tables\Filters\SelectFilter::make('month')->label('Month')
+                    ->options(fn () => collect(range(0, 17))->mapWithKeys(fn ($i) => [now()->startOfMonth()->subMonths($i)->format('Y-m') => now()->startOfMonth()->subMonths($i)->format('F Y')])->all())
+                    ->query(fn (\Illuminate\Database\Eloquent\Builder $query, array $data) => $query->when($data['value'] ?? null, fn ($q, $v) => $q->whereYear('date', substr($v, 0, 4))->whereMonth('date', substr($v, 5, 2)))),
+                \Filament\Tables\Filters\SelectFilter::make('status')->options(['requested' => 'Waiting for approval', 'approved' => 'Approved', 'paid' => 'Paid', 'rejected' => 'Rejected']),
+                \Filament\Tables\Filters\SelectFilter::make('category_id')->label('Category')->relationship('category', 'name'),
             ])
             ->recordActions([
                 \Filament\Actions\Action::make('approve')->label('Approve')->icon('heroicon-o-check')->color('success')->requiresConfirmation()

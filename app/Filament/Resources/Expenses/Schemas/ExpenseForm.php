@@ -14,6 +14,12 @@ class ExpenseForm
     {
         return $schema
             ->components([
+                DatePicker::make('date')->label('Expense date')
+                    ->required()
+                    ->default(today())
+                    ->maxDate(today())
+                    ->native(false)->displayFormat('j M Y')
+                    ->helperText('The day the money was spent or the bill was issued, not the day you are entering it.'),
                 Select::make('unit_id')
                     ->relationship('unit', 'name')
                     ->required(),
@@ -38,9 +44,7 @@ class ExpenseForm
                     ->required()
                     ->numeric()
                     ->default(0.0),
-                DatePicker::make('date')
-                    ->required(),
-                DatePicker::make('due_date'),
+                DatePicker::make('due_date')->label('Due date')->helperText('Only if it is a bill to be paid later.'),
                 Select::make('receipt_file_id')
                     ->relationship('receiptFile', 'id'),
             ]);
