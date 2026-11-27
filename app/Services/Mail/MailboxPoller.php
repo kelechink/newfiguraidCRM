@@ -18,8 +18,8 @@ class MailboxPoller
             return ['box' => $key, 'skipped' => 'no password configured'];
         }
         $client = (new ClientManager)->make([
-            'host' => config('mailboxes.host'), 'port' => config('mailboxes.port'), 'encryption' => config('mailboxes.encryption'),
-            'validate_cert' => config('mailboxes.validate_cert'), 'username' => $box['address'], 'password' => $box['password'], 'protocol' => 'imap',
+            'host' => $box['host'] ?: config('mailboxes.host'), 'port' => (int) ($box['port'] ?: config('mailboxes.port')), 'encryption' => config('mailboxes.encryption'),
+            'validate_cert' => config('mailboxes.validate_cert'), 'username' => $box['username'] ?: $box['address'], 'password' => $box['password'], 'protocol' => 'imap',
         ]);
         $client->connect();
         $done = 0;
