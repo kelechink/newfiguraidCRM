@@ -14,7 +14,7 @@
   @endforeach
 </div>
 <div class="fos-grid">
-  @foreach(['Income' => $income, 'Expenditure' => $expenses, 'Profit / loss' => $profit, 'Salaries (approved payroll)' => $salaries, 'Cash position' => $cash, 'Owed to us' => $receivable, 'We owe (30 days)' => $payables, 'Debt outstanding' => $debt] as $k => $v)
+  @foreach(['Income' => $income, 'Expenditure' => $expenses, 'Profit / loss' => $profit, 'Salaries (approved payroll)' => $salaries, 'Cash position' => $cash, 'Owed to us' => $receivable, 'Unbilled usage (not yet invoiced)' => $unbilled, 'We owe (30 days)' => $payables, 'Debt outstanding' => $debt] as $k => $v)
     <div class="fos-card"><div class="fos-k">{{ $k }}</div><div class="fos-v {{ $v < 0 ? 'fos-neg' : '' }}">{{ $n($v) }}</div></div>
   @endforeach
   <div class="fos-card"><div class="fos-k">Months of runway</div><div class="fos-v">{{ $runway === null ? 'Not burning' : $runway }}</div></div>
