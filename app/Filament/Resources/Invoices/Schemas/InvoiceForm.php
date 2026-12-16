@@ -44,8 +44,8 @@ class InvoiceForm
                 TextInput::make('cost_price')->numeric()->label('Cost (internal)')->visible(fn () => Access::can(auth()->user(), 'procurement', 'view')),
                 Toggle::make('vatable')->label('VAT 7.5%')->default(true)->inline(false),
                 Hidden::make('amount')->default(0),
-            ])->mutateRelationshipDataBeforeSaveUsing(fn (array $d) => $d + ['amount' => round((float) $d['quantity'] * (float) $d['unit_price'], 2)])
-              ->mutateRelationshipDataBeforeCreateUsing(fn (array $d) => array_merge($d, ['amount' => round((float) $d['quantity'] * (float) $d['unit_price'], 2)])),
+            ])->mutateRelationshipDataBeforeSaveUsing(fn (array $data) => array_merge($data, ['amount' => round((float) $data['quantity'] * (float) $data['unit_price'], 2)]))
+              ->mutateRelationshipDataBeforeCreateUsing(fn (array $data) => array_merge($data, ['amount' => round((float) $data['quantity'] * (float) $data['unit_price'], 2)])),
             Textarea::make('notes')->columnSpanFull(),
         ]);
     }
