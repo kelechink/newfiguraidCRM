@@ -102,10 +102,10 @@ class TelecomUsage
         return ['rows' => $rows, 'totals' => $totals, 'flags' => $rows->whereIn('check', ['above', 'below', 'no_deck', 'no_rate'])->count()];
     }
 
-    /** Uninvoiced usage per customer up to and including a date. */
-    public function uninvoiced(string $upTo): Collection
+    /** Uninvoiced usage per customer up to and including a date, optionally from a start date. */
+    public function uninvoiced(string $upTo, ?string $from = null): Collection
     {
-        return TrafficEntry::query()->whereNull('invoice_id')->whereDate('date', '<=', $upTo)->where('revenue', '>', 0)
+        return TrafficEntry::query()->whereNull('invoice_id')->whereDate('date', '<=', $upTo)->when($from, fn ($q) => $q->whereDate('date', '>=', $from))->where('revenue', '>', 0)
             ->selectRaw('customer_carrier_id, currency, min(date) first_day, max(date) last_day, sum(minutes) minutes, sum(revenue) revenue, count(*) lines_count')
             ->groupBy('customer_carrier_id', 'currency')->get()
             ->map(function ($r) {
@@ -123,14 +123,14 @@ class TelecomUsage
      *
      * @return Collection<int, Invoice>
      */
-    public function generateInvoices(array $carrierIds, string $upTo, User $by, int $dueInDays = 7): Collection
+    public function generateInvoices(array $carrierIds, string $upTo, User $by, int $dueInDays = 7, ?string $from = null): Collection
     {
         $unit = BusinessUnit::where('code', 'TELECOM')->firstOrFail();
         $made = collect();
 
         foreach (Carrier::whereIn('id', $carrierIds)->get() as $c) {
-            $made = $made->merge(DB::transaction(function () use ($c, $upTo, $by, $unit, $dueInDays) {
-                $entries = TrafficEntry::where('customer_carrier_id', $c->id)->whereNull('invoice_id')->whereDate('date', '<=', $upTo)->where('revenue', '>', 0)->lockForUpdate()->get();
+            $made = $made->merge(DB::transaction(function () use ($c, $upTo, $from, $by, $unit, $dueInDays) {
+                $entries = TrafficEntry::where('customer_carrier_id', $c->id)->whereNull('invoice_id')->whereDate('date', '<=', $upTo)->when($from, fn ($q) => $q->whereDate('date', '>=', $from))->where('revenue', '>', 0)->lockForUpdate()->get();
                 $out = [];
                 foreach ($entries->groupBy('currency') as $currency => $list) {
                     $from = CarbonImmutable::parse($list->min('date'));
@@ -165,7 +165,7 @@ class TelecomUsage
 
         if ($made->isNotEmpty()) {
             $sum = $made->groupBy('currency')->map(fn ($g, $cur) => $cur.' '.number_format((float) $g->sum('total'), 2))->implode(', ');
-            Ops::notifyRoles(['finance', 'admin', 'super_admin'], 'Telecom invoices generated', $by->name.' generated '.$made->count().' invoice(s) for usage up to '.CarbonImmutable::parse($upTo)->format('j M Y').': '.$sum.'.', '/app/invoices', true);
+            Ops::notifyRoles(['finance', 'admin', 'super_admin'], 'Telecom invoices generated', $by->name.' generated '.$made->count().' invoice(s) for usage '.($from ? 'from '.CarbonImmutable::parse($from)->format('j M').' ' : '').'up to '.CarbonImmutable::parse($upTo)->format('j M Y').': '.$sum.'.', '/app/invoices', true);
         }
 
         return $made;
