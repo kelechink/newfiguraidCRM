@@ -82,6 +82,28 @@ class Invoice extends Model
             $i->number ??= \App\Services\InvoiceService::nextNumber(BusinessUnit::find($i->unit_id)?->code ?? 'GEN', $i->kind ?? 'invoice');
             $i->public_token ??= \Illuminate\Support\Str::random(40);
         });
+
+        // A deleted or voided invoice no longer bills its usage, so free it to be corrected and invoiced again.
+        static::deleted(fn (Invoice $i) => self::releaseUsage($i->id));
+        static::updated(function (Invoice $i) {
+            if ($i->wasChanged('status') && $i->status === 'void') {
+                self::releaseUsage($i->id);
+            }
+        });
+    }
+
+    /** Unlink usage from invoices that no longer bill it. Returns how many entries were freed. */
+    public static function releaseUsage(?string $invoiceId = null): int
+    {
+        $q = TrafficEntry::query()->whereNotNull('invoice_id');
+        if ($invoiceId) {
+            $q->where('invoice_id', $invoiceId);
+        } else {
+            $live = static::query()->where('status', '!=', 'void')->select('id');
+            $q->whereNotIn('invoice_id', $live);
+        }
+
+        return $q->update(['invoice_id' => null]);
     }
 
 }

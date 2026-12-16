@@ -238,3 +238,8 @@ Artisan::command('fos:admin {email} {name}', function (string $email, string $na
     $u->forceFill(['email_verified_at' => now(), 'contract_signed_at' => now()])->save();
     $this->info("Super Admin ready: {$u->email}. Sign in at /app — you will be asked to set up two-factor authentication.");
 })->purpose('Create or reset the first Super Admin');
+
+Artisan::command('telecom:release-usage', function () {
+    $n = \App\Models\Invoice::releaseUsage();
+    $this->info("{$n} usage entr".($n === 1 ? 'y' : 'ies').' freed from deleted or void invoices');
+})->purpose('One-off repair: free usage still tied to deleted or void invoices so it can be corrected and invoiced again');

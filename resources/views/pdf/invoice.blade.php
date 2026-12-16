@@ -13,4 +13,11 @@ body{font-family:DejaVu Sans,sans-serif;font-size:12px;color:#1d1d1f}h1{font-siz
 @if($q->currency !== 'NGN')<tr><td colspan="4" class="muted">Naira equivalent at ₦{{ number_format($q->fx_rate, 2) }} per {{ $q->currency }} on issue date: ₦{{ number_format($q->total * $q->fx_rate, 2) }}</td></tr>@endif
 </table>
 @if($q->notes)<p>{{ $q->notes }}</p>@endif
+@if($q->kind !== 'quote')
+@php($banks = \App\Models\BankAccount::where('currency', $q->currency)->get())
+@php($banks = $banks->isNotEmpty() ? $banks : \App\Models\BankAccount::all())
+@if($banks->isNotEmpty())<div style="margin-top:18px;padding:10px 12px;border:1px solid #ddd"><strong>Pay to</strong>
+@foreach($banks as $b)<p style="margin:6px 0 0">Account name: {{ $b->name }}<br>Bank: {{ $b->bank }}<br>Account number: {{ $b->account_number }}@if($b->currency) ({{ $b->currency }})@endif</p>@endforeach
+<p class="muted" style="margin:6px 0 0">Payment by bank transfer. Please quote {{ $q->number }} as the reference. All bank and intermediary charges are borne by the payer.</p></div>@endif
+@endif
 </body></html>

@@ -72,16 +72,18 @@ class DailyUsage extends Page
             Action::make('invoice')->label('Generate invoices')->icon('heroicon-o-document-currency-dollar')->color('success')
                 ->visible(Access::can($u, 'telecom.billing', 'create') && Access::can($u, 'finance.invoices', 'create'))
                 ->modalHeading('Generate invoices from usage')->modalSubmitActionLabel('Generate invoices')
-                ->modalDescription('One invoice per customer for all usage not yet invoiced, up to the date you choose. Invoices are created as drafts for you to check and send, and Finance is alerted.')
+                ->modalDescription('One invoice per customer for usage not yet invoiced in the date range you choose (for example a 7/3 cycle: Monday to Sunday, due 3 days later). Invoices are created as drafts for you to check and send, and Finance is alerted.')
                 ->schema([
-                    DatePicker::make('up_to')->label('Usage up to and including')->required()->default(fn () => $this->date)->maxDate(today())->live(),
+                    DatePicker::make('from')->label('Usage from (leave empty for all earlier usage)')->maxDate(today())->live(),
+                    DatePicker::make('up_to')->label('Usage up to and including')->required()->default(fn () => $this->date)->maxDate(today())->afterOrEqual('from')->live(),
                     CheckboxList::make('carriers')->label('Customers')->required()->bulkToggleable()
-                        ->options(fn ($get) => $usage->uninvoiced($get('up_to') ?: $this->date)->mapWithKeys(fn ($r) => [$r['carrier_id'] => $r['customer'].' — '.$r['currency'].' '.number_format($r['amount'], 2).' · '.number_format($r['minutes'], 2).' units ('.CarbonImmutable::parse($r['from'])->format('j M').' – '.CarbonImmutable::parse($r['to'])->format('j M').')'])->all())
+                        ->options(fn ($get) => $usage->uninvoiced($get('up_to') ?: $this->date, $get('from') ?: null)->mapWithKeys(fn ($r) => [$r['carrier_id'] => $r['customer'].' — '.$r['currency'].' '.number_format($r['amount'], 2).' · '.number_format($r['minutes'], 2).' units ('.CarbonImmutable::parse($r['from'])->format('j M').' – '.CarbonImmutable::parse($r['to'])->format('j M').')'])->all())
                         ->default(fn () => $usage->uninvoiced($this->date)->pluck('carrier_id')->unique()->values()->all()),
-                    TextInput::make('due')->label('Payment due in (days)')->numeric()->minValue(0)->maxValue(90)->default(7)->required(),
+                    DatePicker::make('due_date')->label('Payment due on')->required()->minDate(today())->default(fn () => today()->addDays(7)),
                 ])
                 ->action(function (array $data) use ($usage, $u) {
-                    $made = $usage->generateInvoices($data['carriers'], $data['up_to'], $u, (int) $data['due']);
+                    $days = (int) today()->diffInDays(CarbonImmutable::parse($data['due_date']));
+                    $made = $usage->generateInvoices($data['carriers'], $data['up_to'], $u, $days, $data['from'] ?? null);
                     $made->isEmpty()
                         ? Notification::make()->title('Nothing to invoice for those customers')->warning()->send()
                         : Notification::make()->title($made->count().' invoice(s) created as drafts')->body('Finance has been alerted. Open Invoices to check and send them.')->success()
