@@ -43,8 +43,23 @@ class SwitchDurationTest extends TestCase
         $this->assertSame('3,022:56', TrafficEntry::whereDate('date', '2026-12-08')->first()->clock());
 
         $inv = app(TelecomUsage::class)->generateInvoices([$c->id], '2026-12-15', $this->makeUser('telecom_head'), 3, '2026-12-08')->first();
-        $this->assertEqualsWithDelta(605.92, (float) $inv->total, 0.001);
+        $this->assertEqualsWithDelta(605.92, (float) $inv->subtotal, 0.001);
+        // Ruach is Nigerian, so 7.5% VAT applies even on a USD invoice.
+        $this->assertEqualsWithDelta(45.44, (float) $inv->vat, 0.001);
+        $this->assertEqualsWithDelta(651.36, (float) $inv->total, 0.001);
         $this->assertStringContainsString('20,197:16 (20,197.27 min) @ 0.03', $inv->lines->first()->description);
         $this->assertStringContainsString('8–15 Dec 2026', $inv->lines->first()->description);
+    }
+
+    public function test_foreign_carriers_are_not_charged_vat_on_usd_invoices(): void
+    {
+        $this->seed([CoreSeeder::class]);
+        FxRate::create(['currency' => 'USD', 'date' => '2026-12-01', 'ngn_per_unit' => 1530, 'basis' => 'parallel', 'status' => 'accepted']);
+        $c = Carrier::forceCreate(['name' => 'Ghana Test', 'role' => 'both', 'country' => 'Ghana', 'currency' => 'USD', 'status' => 'active', 'kyc_status' => 'verified', 'billing_mode' => 'postpaid']);
+        TrafficEntry::create(['date' => '2026-12-08', 'customer_carrier_id' => $c->id, 'route_type' => 'tdm', 'destination' => 'Nigeria Mobile MTN', 'minutes' => '100:00', 'sell_rate' => 0.03, 'buy_rate' => 0.017, 'currency' => 'USD']);
+
+        $inv = app(TelecomUsage::class)->generateInvoices([$c->id], '2026-12-15', $this->makeUser('telecom_head'))->first();
+        $this->assertEquals(0, (float) $inv->vat);
+        $this->assertEqualsWithDelta(3.0, (float) $inv->total, 0.001);
     }
 }

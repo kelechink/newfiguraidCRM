@@ -62,6 +62,12 @@ class TelecomUsage
         return round((float) $v, 4);
     }
 
+    /** Nigerian customers are charged VAT on telecom services. */
+    public static function isNigerian(?Carrier $c): bool
+    {
+        return in_array(strtolower(trim((string) $c?->country)), ['nigeria', 'ng', 'nga'], true);
+    }
+
     /** Minutes shown the way the switch shows them: 20197.2667 → "20,197:16". */
     public static function clock(float $minutes): string
     {
@@ -177,11 +183,12 @@ class TelecomUsage
                     foreach ($groups as $g) {
                         $f = $g->first();
                         $min = round((float) $g->sum('minutes'), 2);
-                        // Wholesale international voice is treated as an export of services (no VAT) unless billed in naira — confirm with your tax adviser.
+                        // 7.5% VAT for Nigerian customers (whatever the invoice currency) and for anything billed in naira.
+                        // Foreign carriers are treated as an export of services (no VAT) — confirm with your tax adviser.
                         $exact = (float) $g->sum('minutes');
                         $units = $f->route_type === 'sms' ? number_format($min, 0).' SMS' : self::clock($exact).' ('.number_format($exact, 2).' min)';
                         $inv->lines()->create(['description' => (self::TYPES[$f->route_type] ?? strtoupper($f->route_type)).' · '.$f->destination.' · '.$from->format('j').'–'.$to->format('j M Y').' — '.$units.' @ '.rtrim(rtrim(number_format((float) $f->sell_rate, 6), '0'), '.'),
-                            'quantity' => $min, 'unit_price' => (float) $f->sell_rate, 'vatable' => $currency === 'NGN', 'amount' => round((float) $g->sum('revenue'), 2)]);
+                            'quantity' => $min, 'unit_price' => (float) $f->sell_rate, 'vatable' => $currency === 'NGN' || self::isNigerian($c), 'amount' => round((float) $g->sum('revenue'), 2)]);
                     }
                     InvoiceService::recalc($inv);
                     if ($c->billing_mode === 'prepaid') {
