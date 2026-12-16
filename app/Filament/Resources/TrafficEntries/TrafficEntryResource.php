@@ -97,7 +97,20 @@ class TrafficEntryResource extends Resource
                 TextInput::make('destination')->label('Destination name')->required()->maxLength(120)->helperText('Filled in when you pick from the rate deck.'),
             ]),
             Section::make('Usage and rate')->columns(3)->schema([
-                TextInput::make('minutes')->label('Billed units (minutes or SMS)')->required()->numeric()->minValue(0)->live(onBlur: true),
+                TextInput::make('minutes')->label('Duration or units')->required()->live(onBlur: true)
+                    ->placeholder('3022:56')
+                    ->regex('/^\s*(\d[\d,]*(\.\d+)?|\d+:[0-5]?\d(:[0-5]?\d)?)\s*$/')
+                    ->validationMessages(['regex' => 'Type the duration exactly as the switch shows it (e.g. 3022:56), or decimal minutes, or a number of SMS.'])
+                    ->formatStateUsing(fn ($state) => $state === null ? null : rtrim(rtrim(number_format((float) $state, 4, '.', ''), '0'), '.'))
+                    ->helperText(function ($state) {
+                        try {
+                            $m = TelecomUsage::parseDuration($state);
+                        } catch (\InvalidArgumentException) {
+                            return 'Type it as the switch shows it, e.g. 3022:56';
+                        }
+
+                        return $m === null ? 'Copy the DUR column from the switch as is, e.g. 3022:56 (minutes:seconds). SMS: the count.' : 'Billed as '.TelecomUsage::clock($m).' = '.number_format($m, 4).' min';
+                    }),
                 TextInput::make('sell_rate')->label('Rate charged')->numeric()->minValue(0)->live(onBlur: true)
                     ->helperText(fn (Get $get) => ($g = $going($get)) !== null ? 'Going rate: '.rtrim(rtrim(number_format($g, 6), '0'), '.').' — leave as is unless agreed otherwise.' : 'No going rate found for this destination.'),
                 TextInput::make('rate_note')->label('Why a different rate?')
@@ -127,7 +140,7 @@ class TrafficEntryResource extends Resource
                 TextColumn::make('route_type')->label('Type')->badge()->formatStateUsing(fn ($state) => TelecomUsage::TYPES[$state] ?? strtoupper($state))
                     ->color(fn ($state) => match ($state) { 'tdm' => 'info', 'cc' => 'warning', 'sms' => 'gray', default => 'success' }),
                 TextColumn::make('destination')->searchable()->description(fn ($record) => $record->prefix),
-                TextColumn::make('minutes')->label('Units')->numeric(2)->sortable()->summarize(\Filament\Tables\Columns\Summarizers\Sum::make()->label('Total')),
+                TextColumn::make('minutes')->label('Units')->numeric(2)->sortable()->description(fn ($record) => $record->route_type === 'sms' ? null : $record->clock())->summarize(\Filament\Tables\Columns\Summarizers\Sum::make()->label('Total')),
                 TextColumn::make('sell_rate')->label('Rate')->numeric(6),
                 IconColumn::make('rate_check')->label('Going rate?')
                     ->state(fn ($record) => TelecomUsage::check($record->sell_rate !== null ? (float) $record->sell_rate : null, $record->deck_rate !== null ? (float) $record->deck_rate : null))
