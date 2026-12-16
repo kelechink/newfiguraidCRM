@@ -23,7 +23,7 @@ class TrafficEntry extends Model
     {
         return [
             'date' => 'date',
-            'minutes' => 'decimal:2',
+            'minutes' => 'decimal:4',
             'sell_rate' => 'decimal:6',
             'buy_rate' => 'decimal:6',
             'revenue' => 'decimal:4',
@@ -32,6 +32,18 @@ class TrafficEntry extends Model
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ];
+    }
+
+    /** Units may be typed as decimal minutes or as the switch shows them: "3022:56" (min:sec) or "50:22:56" (h:min:sec). */
+    protected function minutes(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::make(set: fn ($v) => \App\Services\TelecomUsage::parseDuration($v));
+    }
+
+    /** Duration as the switch shows it, e.g. 3022:56. */
+    public function clock(): string
+    {
+        return \App\Services\TelecomUsage::clock((float) $this->minutes);
     }
 
     public function customerCarrier(): BelongsTo
