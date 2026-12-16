@@ -18,6 +18,7 @@ class Carrier extends Model
     {
         return [
             'credit_limit' => 'decimal:2',
+            'auto_invoice' => 'boolean',
             'prepaid_balance' => 'decimal:2',
             'low_balance_threshold' => 'decimal:2',
             'cycle_anchor' => 'date',
@@ -51,5 +52,14 @@ class Carrier extends Model
     public function rates(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(Rate::class);
+    }
+
+    /** Addresses that receive this carrier's invoices: [to, cc[]]. */
+    public function invoiceRecipients(): array
+    {
+        $split = fn ($v) => collect(preg_split('/[\s,;]+/', (string) $v))->map(fn ($e) => strtolower(trim($e)))->filter(fn ($e) => filter_var($e, FILTER_VALIDATE_EMAIL))->unique()->values()->all();
+        $to = $split($this->billing_email);
+
+        return [$to, array_values(array_diff($split($this->billing_cc), $to))];
     }
 }

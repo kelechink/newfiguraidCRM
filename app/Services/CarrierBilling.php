@@ -46,40 +46,37 @@ class CarrierBilling
         return $out;
     }
 
+    /**
+     * Close a customer's cycle the day after it ends: invoice its usage (as a draft), then ask the telecom team to check
+     * the units and amount against the switch and approve by 12:00 that day. Approval emails the invoice to the
+     * carrier's billing address (InvoiceDelivery). Prepaid carriers get a statement marked paid, with no review.
+     */
     public function customerCycle(Carrier $c, CarbonImmutable $start, CarbonImmutable $end, int $terms): ?BillingCycle
     {
         if (BillingCycle::where('carrier_id', $c->id)->where('side', 'customer')->whereDate('period_start', $start)->exists()) {
             return null;
         }
-        // Usage already invoiced from Telecom → Daily usage ("Generate invoices") is skipped, so nothing is billed twice.
+        // Usage already invoiced (e.g. from Telecom → Daily usage) is skipped, so nothing is billed twice.
         $usage = TrafficEntry::where('customer_carrier_id', $c->id)->whereNull('invoice_id')->where('date', '>=', $start->toDateString())->where('date', '<', $end->toDateString());
-        $ids = (clone $usage)->pluck('id');
-        $rows = (clone $usage)->selectRaw('route_type, destination, sell_rate, sum(minutes) minutes, sum(revenue) revenue')->groupBy('route_type', 'destination', 'sell_rate')->get();
-        $minutes = (float) $rows->sum('minutes');
-        $amount = round((float) $rows->sum('revenue'), 4);
+        $minutes = (float) (clone $usage)->sum('minutes');
+        $amount = round((float) (clone $usage)->sum('revenue'), 4);
 
-        return DB::transaction(function () use ($c, $start, $end, $terms, $rows, $minutes, $amount, $ids) {
+        return DB::transaction(function () use ($c, $start, $end, $terms, $minutes, $amount) {
             $cycle = BillingCycle::create(['carrier_id' => $c->id, 'side' => 'customer', 'period_start' => $start, 'period_end' => $end, 'due_date' => $end->addDays($terms), 'minutes' => $minutes, 'amount' => $amount, 'currency' => $c->currency]);
             if ($amount <= 0) {
                 $cycle->forceFill(['status' => 'settled'])->save();
 
                 return $cycle;
             }
-            $unit = BusinessUnit::where('code', 'TELECOM')->first();
-            $inv = Invoice::forceCreate(['unit_id' => $unit->id, 'carrier_id' => $c->id, 'contact_id' => $c->contact_id, 'currency' => $c->currency, 'fx_rate' => FxService::rate($c->currency, $end->toDateString()) ?? 1,
-                'fx_rate_official' => FxService::rateFor($c->currency, 'official', $end->toDateString()), 'issue_date' => $end, 'due_date' => $end->addDays($terms), 'status' => 'sent', 'kind' => 'invoice',
-                'notes' => 'Traffic '.$start->format('j M').' – '.$end->subDay()->format('j M Y').' · '.number_format($minutes, 2).' billed minutes · '.$c->billing_cycle.' terms'.($c->billing_mode === 'prepaid' ? ' · settled from prepaid balance' : '')]);
-            foreach ($rows as $r) {
-                // Wholesale international voice is treated as an export of services (no VAT) unless billed in naira — confirm with your tax adviser.
-                $inv->lines()->create(['description' => (TelecomUsage::TYPES[$r->route_type] ?? strtoupper((string) $r->route_type)).' · '.$r->destination.' — '.number_format((float) $r->minutes, 2).' min', 'quantity' => round((float) $r->minutes, 2), 'unit_price' => (float) $r->sell_rate, 'vatable' => $c->currency === 'NGN', 'amount' => round((float) $r->revenue, 2)]);
+            $inv = app(TelecomUsage::class)->generateInvoices([$c->id], $end->subDay()->toDateString(), null, $terms, $start->toDateString())->first();
+            if (! $inv) {
+                return $cycle;
             }
-            InvoiceService::recalc($inv);
-            if ($c->billing_mode === 'prepaid') {
-                $inv->forceFill(['amount_paid' => $inv->total, 'status' => 'paid'])->save();
-            }
-            TrafficEntry::whereIn('id', $ids)->update(['invoice_id' => $inv->id]);
             $cycle->forceFill(['invoice_id' => $inv->id, 'status' => $c->billing_mode === 'prepaid' ? 'settled' : 'invoiced'])->save();
-            Ops::notifyRoles(['finance', 'telecom_head', 'telecom_head', 'telecom_ops'], 'Carrier invoice raised', "$inv->number for {$c->name}: {$c->currency} ".number_format((float) $inv->total, 2), "/app/invoices/$inv->id/edit");
+            if ($c->billing_mode !== 'prepaid') {
+                $inv->forceFill(['review_status' => 'pending', 'review_due_at' => CarbonImmutable::today()->setTime(12, 0)])->save();
+                InvoiceDelivery::askForReview($inv);
+            }
 
             return $cycle;
         });

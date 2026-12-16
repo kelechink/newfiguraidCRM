@@ -77,7 +77,7 @@ class DemoSeeder extends Seeder
                 if ($d->isWeekend() || (($d->day + $k) % 11 === 0)) {
                     continue; // absent
                 }
-                $day = AttendanceDay::firstOrCreate(['user_id' => $user->id, 'date' => $d->toDateString()]);
+                $day = AttendanceDay::where('user_id', $user->id)->whereDate('date', $d->toDateString())->first() ?? AttendanceDay::create(['user_id' => $user->id, 'date' => $d->toDateString()]);
                 $in = $d->setTime(8, 40 + (($d->day * 7 + $k * 5) % 35));
                 $out = (($d->day + $k) % 9 === 0) ? null : $d->setTime((($d->day + $k) % 7 === 0) ? 16 : 17, 10);
                 foreach (array_filter(['in' => $in, 'out' => $out]) as $type => $at) {

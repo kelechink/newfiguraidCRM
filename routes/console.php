@@ -207,6 +207,7 @@ Schedule::command('fx:update')->dailyAt('08:15');
 Schedule::command('fx:official')->dailyAt('08:25');
 Schedule::command('billing:prepaid')->dailyAt('00:50');
 Schedule::command('billing:close')->dailyAt('01:10');
+Schedule::command('billing:review-reminders')->cron('5 9-12 * * *');
 Schedule::command('telecom:daily-summary')->dailyAt('19:00')->timezone('Africa/Lagos');
 Schedule::command('brief:morning')->weekdays()->at('07:45');
 Schedule::command('care:run')->dailyAt('09:05');
@@ -243,3 +244,5 @@ Artisan::command('telecom:release-usage', function () {
     $n = \App\Models\Invoice::releaseUsage();
     $this->info("{$n} usage entr".($n === 1 ? 'y' : 'ies').' freed from deleted or void invoices');
 })->purpose('One-off repair: free usage still tied to deleted or void invoices so it can be corrected and invoiced again');
+
+Artisan::command('billing:review-reminders', fn () => $this->info(app(\App\Services\InvoiceDelivery::class)->remind().' invoice(s) awaiting switch check'))->purpose('Remind the telecom team to check cycle invoices against the switch before 12:00; warn admins when late');

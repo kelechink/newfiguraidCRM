@@ -33,6 +33,11 @@ class Invoice extends Model
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
             'deleted_at' => 'datetime',
+            'source_rate' => 'decimal:4',
+            'review_due_at' => 'datetime',
+            'verified_at' => 'datetime',
+            'switch_amount' => 'decimal:4',
+            'emailed_at' => 'datetime',
         ];
     }
 
@@ -49,6 +54,11 @@ class Invoice extends Model
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_id');
+    }
+
+    public function verifiedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'verified_by_id');
     }
 
     public function deal(): BelongsTo
