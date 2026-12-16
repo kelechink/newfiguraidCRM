@@ -45,7 +45,7 @@ class AttendanceService
             $device?->status === 'approved', (bool) $selfieFileId, $reused, $deviceTs ?? time(), time(), false, $identical, (bool) $profile?->remote_allowed,
         );
         $date = self::today();
-        $day = AttendanceDay::firstOrCreate(['user_id' => $u->id, 'date' => $date]);
+        $day = self::dayFor($u, $date);
         $punch = AttendancePunch::forceCreate([
             'attendance_day_id' => $day->id, 'user_id' => $u->id, 'type' => $type, 'device_time' => $deviceTs ? CarbonImmutable::createFromTimestamp($deviceTs) : now(),
             'server_time' => now(), 'latitude' => $lat, 'longitude' => $lng, 'accuracy_m' => $accuracy ? (int) min(65535, $accuracy) : null, 'distance_m' => $v['distance'],
@@ -59,7 +59,7 @@ class AttendanceService
 
     public function recompute(User $u, string $date): AttendanceDay
     {
-        $day = AttendanceDay::firstOrCreate(['user_id' => $u->id, 'date' => $date]);
+        $day = self::dayFor($u, $date);
         if ($day->payroll_locked_at) {
             return $day;
         }
@@ -127,5 +127,11 @@ class AttendanceService
         });
 
         return $res;
+    }
+
+    /** The user's attendance day, matched by calendar date (works whether the column stores a date or a datetime). */
+    public static function dayFor(User $u, string $date): AttendanceDay
+    {
+        return AttendanceDay::where('user_id', $u->id)->whereDate('date', $date)->first() ?? AttendanceDay::create(['user_id' => $u->id, 'date' => $date]);
     }
 }

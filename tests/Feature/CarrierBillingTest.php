@@ -32,7 +32,8 @@ class CarrierBillingTest extends TestCase
         $cycle = BillingCycle::where('carrier_id', $c->id)->where('side', 'customer')->first();
         $expected = (float) TrafficEntry::where('customer_carrier_id', $c->id)->where('date', '>=', $cycle->period_start)->where('date', '<', $cycle->period_end)->sum('revenue');
         $this->assertEqualsWithDelta($expected, (float) $cycle->invoice->total, 0.05);
-        $this->assertSame('sent', $cycle->invoice->status);
+        $this->assertSame('draft', $cycle->invoice->status); // waits for a switch check before it is emailed
+        $this->assertSame('pending', $cycle->invoice->review_status);
         $this->assertSame(3, (int) $cycle->period_end->diffInDays($cycle->due_date));
         $this->assertEquals(0, (float) $cycle->invoice->vat); // USD wholesale: no VAT by default
         $this->assertNotNull($cycle->invoice->fx_rate);
