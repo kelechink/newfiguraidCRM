@@ -12,6 +12,7 @@ body{font-family:DejaVu Sans,sans-serif;font-size:12px;color:#1d1d1f}h1{font-siz
 <tr><th colspan="3" class="r">Total</th><th class="r">{{ $q->currency }} {{ number_format($q->total, 2) }}</th></tr>
 @if($q->currency !== 'NGN')<tr><td colspan="4" class="muted">Naira equivalent at ₦{{ number_format($q->fx_rate, 2) }} per {{ $q->currency }} on issue date: ₦{{ number_format($q->total * $q->fx_rate, 2) }}</td></tr>@endif
 </table>
+@include('partials.invoice-payment-status')
 @if($q->notes)<p>{{ $q->notes }}</p>@endif
 @if($q->kind !== 'quote')
 @php($banks = \App\Models\BankAccount::where('currency', $q->currency)->get())
