@@ -29,6 +29,35 @@ class EditInvoice extends EditRecord
                 ->modalContent(fn () => new \Illuminate\Support\HtmlString('<p style="word-break:break-all">'.e(route('quote.show', $r->public_token)).'</p>'))->modalSubmitAction(false),
             Action::make('pdf')->label('PDF')->icon('heroicon-o-document-arrow-down')->color('gray')
                 ->action(fn () => response()->streamDownload(fn () => print(\Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.invoice', ['q' => $r->load('lines', 'unit', 'contact', 'carrier')])->output()), "$r->number.pdf")),
+            Action::make('recordPayment')->label('Record payment')->icon('heroicon-o-banknotes')->color('success')
+                ->visible(fn () => $r->kind !== 'quote' && $r->status !== 'void' && (float) $r->amount_paid < (float) $r->total - 0.005
+                    && \App\Authz\Access::can(auth()->user(), 'finance.invoices', 'edit'))
+                ->modalHeading(fn () => "Record payment for {$r->number}")
+                ->modalDescription(fn () => 'Outstanding: '.$r->currency.' '.number_format((float) $r->total - (float) $r->amount_paid, 2).'. Enter what actually reached the bank.')
+                ->fillForm(fn () => ['paid_at' => now(), 'method' => 'bank', 'received_currency' => $r->currency === 'NGN' ? 'NGN' : 'NGN', 'rate' => (float) $r->fx_rate ?: null, 'fees' => 0, 'settles' => false])
+                ->schema([
+                    \Filament\Forms\Components\DateTimePicker::make('paid_at')->label('Received on')->required()->seconds(false),
+                    \Filament\Forms\Components\Select::make('method')->options(['bank' => 'Bank transfer', 'paystack' => 'Paystack', 'flutterwave' => 'Flutterwave', 'cash' => 'Cash'])->required(),
+                    \Filament\Forms\Components\TextInput::make('reference')->label('Bank / transaction reference')->required()->maxLength(120),
+                    \Filament\Forms\Components\Select::make('received_currency')->label('Received in')->options(fn () => array_unique([$r->currency => $r->currency, 'NGN' => 'NGN']))->required()->live(),
+                    \Filament\Forms\Components\TextInput::make('received')->label('Amount received')->numeric()->required()->minValue(0.01),
+                    \Filament\Forms\Components\TextInput::make('rate')->label(fn () => 'Agreed rate (₦ per '.$r->currency.')')->numeric()
+                        ->visible(fn ($get) => $get('received_currency') !== $r->currency)->required(fn ($get) => $get('received_currency') !== $r->currency),
+                    \Filament\Forms\Components\TextInput::make('fees')->label('Fees deducted by the payer (same currency as received)')->numeric()->minValue(0)
+                        ->helperText('Bank, service or transfer charges you accept. Booked as a Bank charges expense.'),
+                    \Filament\Forms\Components\Toggle::make('settles')->label('This settles the invoice in full')->helperText('Any small shortfall is treated as fees and the invoice is marked paid.'),
+                ])
+                ->action(function (array $data, Action $action) use ($r) {
+                    try {
+                        $res = InvoiceService::recordPayment($r, auth()->user(), (float) $data['received'], $data['received_currency'], filled($data['rate'] ?? null) ? (float) $data['rate'] : null,
+                            (float) ($data['fees'] ?? 0), (bool) ($data['settles'] ?? false), $data['reference'], $data['method'], \Carbon\CarbonImmutable::parse($data['paid_at']));
+                    } catch (\Throwable $e) {
+                        Notification::make()->title('Payment not recorded')->body($e->getMessage())->danger()->send();
+                        $action->halt();
+                    }
+                    $r->refresh();
+                    Notification::make()->title('Payment recorded')->body($r->number.' is now '.str_replace('_', ' ', $r->status).': '.$r->currency.' '.number_format((float) $r->amount_paid, 2).' of '.number_format((float) $r->total, 2).' paid'.($res['fees_ngn'] > 0 ? '; ₦'.number_format($res['fees_ngn'], 2).' fees booked as bank charges.' : '.'))->success()->send();
+                }),
             Action::make('verifySend')->label('Verify against switch & send')->icon('heroicon-o-check-badge')->color('success')
                 ->visible(fn () => $r->carrier_id && $r->status === 'draft' && ! $r->emailed_at && \App\Models\TrafficEntry::where('invoice_id', $r->id)->exists()
                     && \App\Authz\Access::can(auth()->user(), 'telecom.billing', 'create'))
