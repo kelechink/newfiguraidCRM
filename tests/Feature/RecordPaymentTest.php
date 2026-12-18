@@ -76,4 +76,19 @@ class RecordPaymentTest extends TestCase
         $this->actingAs($this->makeUser('super_admin'));
         Livewire::test(EditInvoice::class, ['record' => $inv->id])->assertActionVisible('recordPayment');
     }
+
+    public function test_customer_link_and_pdf_show_the_payment(): void
+    {
+        $inv = $this->ruachInvoice();
+        $this->get('/q/'.$inv->public_token)->assertOk()->assertSee('PAYMENT DUE');
+
+        InvoiceService::recordPayment($inv, $this->makeUser('finance'), 684268, 'NGN', 1500, 0, true, 'UBA-100004261218190136181247990290', 'bank', CarbonImmutable::parse('2026-12-18 20:01'));
+
+        $this->get('/q/'.$inv->public_token)->assertOk()
+            ->assertSee('PAID')->assertSee('Payment received in full on 18 Dec 2026')
+            ->assertSee('…990290')->assertDontSee('100004261218190136181247990290')
+            ->assertSee('₦684,268.00 at ₦1,500.00/USD', false)->assertSee('USD 0.00', false);
+        $html = view('pdf.invoice', ['q' => $inv->fresh()->load('lines', 'unit', 'carrier')])->render();
+        $this->assertStringContainsString('Payment received in full', $html);
+    }
 }

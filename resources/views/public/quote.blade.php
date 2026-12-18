@@ -4,6 +4,7 @@
   <h1>{{ $q->kind === 'quote' ? 'Quote' : 'Invoice' }} {{ $q->number }}</h1>
   <p class="muted">{{ $q->unit->name }} · issued {{ $q->issue_date->format('j M Y') }} · {{ $q->kind === 'quote' ? 'valid until' : 'due' }} {{ $q->due_date->format('j M Y') }}</p>
   <p>For: <strong>{{ $q->carrier?->name ?? $q->contact?->display_name }}</strong></p>
+  @include('partials.invoice-payment-status')
   <table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr></thead><tbody>
   @foreach($q->lines as $l)<tr><td>{{ $l->description }}</td><td class="r">{{ rtrim(rtrim(number_format($l->quantity, 2), '0'), '.') }}</td><td class="r">{{ number_format($l->unit_price, 2) }}</td><td class="r">{{ number_format($l->amount, 2) }}</td></tr>@endforeach
   </tbody><tfoot>
