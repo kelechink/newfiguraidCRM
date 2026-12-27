@@ -19,7 +19,8 @@ class SubscriptionsTable
                     ->searchable(),
                 TextColumn::make('unit.name')
                     ->searchable(),
-                TextColumn::make('contact.id')
+                TextColumn::make('contact.display_name')
+                    ->label('Customer')
                     ->searchable(),
                 TextColumn::make('vendor.name')
                     ->searchable(),
@@ -38,11 +39,9 @@ class SubscriptionsTable
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('next_due_on')
                     ->date()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->sortable(),
                 TextColumn::make('status')
-                    ->searchable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->searchable(),
                 IconColumn::make('auto_renew')
                     ->boolean()
                     ->toggleable(isToggledHiddenByDefault: true),

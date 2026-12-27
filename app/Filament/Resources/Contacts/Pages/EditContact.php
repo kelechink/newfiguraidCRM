@@ -22,10 +22,10 @@ class EditContact extends EditRecord
 
         return [
             Action::make('log')->label('Log conversation')->icon('heroicon-o-chat-bubble-bottom-center-text')
-                ->modalDescription('Record a Microsoft Teams chat, call or meeting so the whole team sees it on this customer.')
+                ->modalDescription('Record a WhatsApp chat, Teams chat, call or meeting so the whole team sees it on this customer.')
                 ->schema([
-                    Select::make('type')->options(['teams_log' => 'Teams chat', 'call' => 'Phone call', 'meeting' => 'Meeting', 'note' => 'Note'])->default('teams_log')->required(),
-                    DateTimePicker::make('occurred_at')->default(now())->required(),
+                    Select::make('type')->options(['whatsapp' => 'WhatsApp chat', 'teams_log' => 'Teams chat', 'call' => 'Phone call', 'meeting' => 'Meeting', 'note' => 'Note'])->default('teams_log')->required(),
+                    DateTimePicker::make('occurred_at')->default(now())->maxDate(fn () => now())->required(),
                     Textarea::make('summary')->rows(5)->required()->maxLength(5000),
                 ])
                 ->action(function (array $data) use ($c) {

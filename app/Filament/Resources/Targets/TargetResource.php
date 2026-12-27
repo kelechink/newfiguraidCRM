@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Targets;
 
 use App\Filament\Resources\Targets\Pages\ManageTargets;
 use App\Models\Target;
+use App\Services\TargetProgress;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -13,6 +14,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -48,8 +50,14 @@ class TargetResource extends Resource
                 Select::make('key_result_id')
                     ->relationship('keyResult', 'title'),
                 DatePicker::make('week_start')
+                    ->label('Week (starts Monday)')
+                    ->default(fn () => now()->startOfWeek())
                     ->required(),
-                TextInput::make('metric')
+                Select::make('metric')
+                    ->label('What is counted')
+                    ->options(fn (?Target $record) => TargetProgress::METRICS + ($record && ! isset(TargetProgress::METRICS[$record->metric]) ? [$record->metric => $record->metric] : []))
+                    ->helperText('Everything except Custom is counted by the system from recorded work.')
+                    ->live()
                     ->required(),
                 TextInput::make('label')
                     ->default(null),
@@ -57,6 +65,8 @@ class TargetResource extends Resource
                     ->required()
                     ->numeric(),
                 TextInput::make('achieved')
+                    ->helperText('Typed by hand for custom targets only.')
+                    ->visible(fn (Get $get) => ! TargetProgress::isAutomatic($get('metric')))
                     ->required()
                     ->numeric()
                     ->default(0.0),
@@ -78,6 +88,7 @@ class TargetResource extends Resource
                     ->date()
                     ->sortable(),
                 TextColumn::make('metric')
+                    ->formatStateUsing(fn ($state) => TargetProgress::METRICS[$state] ?? $state)
                     ->searchable(),
                 TextColumn::make('label')
                     ->searchable(),
