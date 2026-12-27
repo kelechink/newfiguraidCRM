@@ -153,6 +153,7 @@ Artisan::command('agents:run {slot}', function (string $slot) {
     };
     $this->info("$slot: $n message(s)");
 })->purpose('Run the HR, Accountant and General Manager agents (slot: morning|daily|evening|weekly-finance|weekly-gm|points|followups)');
+Artisan::command('targets:refresh', fn () => $this->info(app(\App\Services\TargetProgress::class)->refresh(now()->subWeek(), now()).' target(s) updated'))->purpose('Count progress on this and last week\'s staff targets');
 Artisan::command('uptime:check', fn () => $this->info(app(Ops::class)->uptime().' down'))->purpose('Check websites');
 Artisan::command('audit:verify', function () {
     $prev = str_repeat('0', 64);
@@ -195,6 +196,7 @@ Schedule::command('uptime:check')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('payments:sync')->hourly()->withoutOverlapping();
 Schedule::command('whmcs:sync')->everySixHours()->withoutOverlapping();
 Schedule::command('bank:match')->hourly();
+Schedule::command('targets:refresh')->hourly()->withoutOverlapping();
 Schedule::command('playbooks:generate')->dailyAt('06:00');
 Schedule::command('attendance:close')->dailyAt('00:30');
 Schedule::command('attendance:deductions')->dailyAt('00:45');

@@ -13,6 +13,16 @@ class Subscription extends Model
 
     protected $guarded = ['id'];
 
+    /** A customer service whose due date moves forward by a cycle has been renewed: log it, credited to whoever followed up. */
+    protected static function booted(): void
+    {
+        static::updated(function (self $s) {
+            if ($s->side === 'customer' && $s->status === 'active' && $s->wasChanged('next_due_on')) {
+                app(\App\Services\TargetProgress::class)->recordRenewal($s, $s->getOriginal('next_due_on'));
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

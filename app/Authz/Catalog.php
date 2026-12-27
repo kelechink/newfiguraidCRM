@@ -156,6 +156,12 @@ final class Catalog
             'academy_coordinator' => ['Academy Coordinator', 'Students, cohorts, scholarships, attendance and certificates.', false, array_merge($own, [
                 ['academy', $VCE, 'unit'], ['academy.certificates', $VCE, 'unit'], ['crm.contacts', $VCE, 'unit'], ['crm.deals', $VCE, 'own'], ['inbox', $VE, 'own'],
             ])],
+            // Looks after a unit's customers end to end: renewals, sales follow-up, complaints and social posts. Give the person
+            // a second unit (e.g. Telecom) to let them track that unit's customers too. Sees customer services only, never our own costs.
+            'customer_success' => ['Customer Success & Sales', 'Own unit\'s customers, deals, inbox, complaints and customer renewals (read-only), plus drafting social posts. No company costs, finance, salaries or settings.', false, array_merge($own, [
+                ['crm.contacts', $VCE, 'unit'], ['crm.deals', $VCE, 'unit'], ['inbox', $VCE, 'unit'], ['support.tickets', $VCE, 'unit'],
+                ['subscriptions', $V, 'unit'], ['marketing.campaigns', $VCE, 'own'],
+            ])],
             'support_agent' => ['Support Agent', 'Inbox and tickets.', false, array_merge($base, [
                 ['inbox', $VCE, 'all'], ['support.tickets', $VCE, 'all'], ['crm.contacts', $V, 'all'],
             ])],

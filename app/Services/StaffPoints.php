@@ -61,6 +61,7 @@ class StaffPoints
 
     public function recalc(string $month): void
     {
+        app(TargetProgress::class)->refresh(CarbonImmutable::parse("$month-01"), CarbonImmutable::parse("$month-01")->endOfMonth());
         $rows = User::where('status', 'active')->whereHas('staffProfile')->get()->map(fn ($u) => ['user' => $u] + $this->forUser($u, $month))->sortByDesc('points')->values();
         foreach ($rows as $i => $r) {
             StaffPoint::updateOrCreate(['user_id' => $r['user']->id, 'period_month' => $month], ['points' => $r['points'], 'breakdown' => $r['breakdown'], 'rank' => $i + 1]);

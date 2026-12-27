@@ -13,6 +13,20 @@ class Ticket extends Model
 
     protected $guarded = ['id'];
 
+    /** Stamp when a ticket is closed (by staff or the WHMCS sync), so closed complaints can be counted. Reopening clears it. */
+    protected static function booted(): void
+    {
+        static::updating(function (self $t) {
+            if (! $t->isDirty('status')) {
+                return;
+            }
+            $closed = in_array(strtolower((string) $t->status), self::CLOSED, true);
+            $t->resolved_at = $closed ? ($t->resolved_at ?? now()) : null;
+        });
+    }
+
+    public const CLOSED = ['resolved', 'closed'];
+
     protected function casts(): array
     {
         return [
