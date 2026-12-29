@@ -17,7 +17,7 @@
       <div><h2>Services</h2><ul>@foreach(config('site.services') as $s)<li><a href="/#svc-{{ $s['key'] }}">{{ $s['name'] }}</a></li>@endforeach</ul></div>
       <div><h2>Company</h2><ul>
         <li><a href="/#coverage">Coverage</a></li><li><a href="/#industries">Industries</a></li><li><a href="/request">Request a service</a></li>
-        <li><a href="/request?intent=sales">Talk to sales</a></li><li><a href="/app/login">Staff sign in</a></li><li><a href="/portal/login">Customer portal</a></li></ul></div>
+        <li><a href="/request?intent=sales">Talk to sales</a></li><li><a href="/portal/login">Customer portal</a></li></ul></div>
       <div><h2>Our other businesses</h2><ul class="biz">
         @foreach(config('site.other_businesses') as [$n, $line, $href])
           <li><a href="{{ $href }}" @if(str_starts_with($href,'http')) target="_blank" rel="noopener" @endif>{{ $n }}</a><span>{{ $line }}</span></li>
