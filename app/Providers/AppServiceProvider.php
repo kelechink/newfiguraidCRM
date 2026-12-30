@@ -27,6 +27,7 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        \App\Support\ColumnCache::prime();
         if (app()->isProduction()) {
             URL::forceScheme('https');
         }
