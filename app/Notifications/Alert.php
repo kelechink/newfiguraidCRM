@@ -4,15 +4,25 @@ namespace App\Notifications;
 
 use Filament\Notifications\Notification as FilamentNotification;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /** One notification type for the notification centre (in-app + email outside quiet hours). */
-class Alert extends Notification
+class Alert extends Notification implements ShouldQueue
 {
     use Queueable;
 
     public function __construct(public string $title, public string $body, public ?string $url = null, public bool $email = false) {}
+
+    /**
+     * The in-app notice is written straight away; the email goes through the queue, so a mail-server
+     * problem can never break the page that raised the alert (e.g. sign-in after the two-factor code).
+     */
+    public function viaConnections(): array
+    {
+        return ['database' => 'sync', 'mail' => config('queue.default')];
+    }
 
     public function via(object $notifiable): array
     {
