@@ -44,10 +44,21 @@ class CompanyResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    public static function form(Schema $schema): Schema
+    /** Company picker for other forms, with "+ New company" so staff never leave the form to add one. */
+    public static function companySelect(): Select
     {
-        return $schema
-            ->components([
+        return Select::make('company_id')
+            ->label('Company')
+            ->relationship('company', 'name')
+            ->searchable()
+            ->preload()
+            ->createOptionForm(self::fields());
+    }
+
+    /** @return array<int, \Filament\Schemas\Components\Component|\Filament\Forms\Components\Field> */
+    public static function fields(): array
+    {
+        return [
                 TextInput::make('name')
                     ->required(),
                 TextInput::make('website')
@@ -59,7 +70,12 @@ class CompanyResource extends Resource
                     ->default(null),
                 Select::make('owner_id')
                     ->relationship('owner', 'name'),
-            ]);
+        ];
+    }
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components(self::fields());
     }
 
     public static function table(Table $table): Table

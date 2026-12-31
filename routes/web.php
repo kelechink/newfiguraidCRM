@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\Route;
 
 // Public website (figuraid.com)
 Route::get('/', [SiteController::class, 'home'])->name('home');
+// Pages that add records in a pop-up have no /create address; send old or typed links to the pop-up instead of a 404.
+Route::get('/app/{resource}/create', fn (string $resource) => redirect('/app/'.$resource.'?action=create'))
+    ->whereIn('resource', \App\Support\ModalCreatePages::slugs());
 Route::get('/request', [SiteController::class, 'request'])->name('request');
 Route::post('/request', [SiteController::class, 'submit'])->middleware('throttle:public-forms')->name('request.submit');
 Route::post('/chat', [SiteController::class, 'chat'])->middleware('throttle:chat')->name('chat');
