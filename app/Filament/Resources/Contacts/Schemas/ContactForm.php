@@ -20,8 +20,7 @@ class ContactForm
                     ->required(),
                 Select::make('owner_id')
                     ->relationship('owner', 'name'),
-                Select::make('company_id')
-                    ->relationship('company', 'name'),
+                \App\Filament\Resources\Companies\CompanyResource::companySelect(),
                 TextInput::make('first_name')
                     ->default(null),
                 TextInput::make('last_name')
@@ -57,7 +56,7 @@ class ContactForm
                     ->default(null),
                 TextInput::make('source_detail')
                     ->default(null),
-                Textarea::make('tags')
+                \Filament\Forms\Components\TagsInput::make('tags')
                     ->default(null)
                     ->columnSpanFull(),
                 Textarea::make('destinations')
